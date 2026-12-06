@@ -3,6 +3,7 @@ import { api, errorMessage } from "./api";
 import { splitProposals } from "./doc";
 import { AGENT_TOOLS, Handles, MAX_ROUNDS, undoRun, type AgentEnv } from "./agent";
 import { agentLoop, type Mind } from "./agentLoop";
+import { roundsFor } from "./effort";
 import { CONVENE, LONE_MEMBER, MEMBER_ROUNDS, concurrency, pool, readConvene, type Member } from "./seminar";
 import { loadAttachmentImages } from "./attachments";
 import {
@@ -13,6 +14,7 @@ import {
   buildQueryMessages,
   buildSummaryMessages,
   DEFAULT_REQUESTS,
+  instructionsFor,
   readQueries,
   threadImages,
 } from "./prompts";
@@ -136,7 +138,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
   const runAgent = useCallback(
     async (doc: Doc, thread: Thread, model: ModelRef, effort: string | undefined, replyId: string, images: Map<string, string>) => {
       const handles = new Handles(doc.blocks);
-      const history: ChatMessage[] = buildAgentMessages(doc, thread, systemPrompt, handles, images);
+      const history: ChatMessage[] = buildAgentMessages(doc, thread, instructionsFor(systemPrompt, effort), handles, images);
       const run: AgentRun = { status: "running", steps: [], changes: [] };
       const leanChecks: StoredLeanCheck[] = [];
       const mind: Mind = { reasoning: "", thought: 0 };
@@ -176,7 +178,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
           record: (changes) => run.changes.push(...changes) - changes.length,
           leanChecks,
           mind,
-          maxRounds: MAX_ROUNDS,
+          maxRounds: roundsFor(MAX_ROUNDS, effort),
           stopped: () => stopping.current === replyId,
           onRequest: (requestId, active) => track(replyId, requestId, active),
           onStream: soon,
@@ -240,7 +242,8 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
       try {
         // The chair decides who works on what.
         let plan: Member[] | null = null;
-        const convened = await ask(buildConveneMessages(doc, thread, systemPrompt, handles, images), [CONVENE], (event) => {
+        const instructions = instructionsFor(systemPrompt, effort);
+        const convened = await ask(buildConveneMessages(doc, thread, instructions, handles, images), [CONVENE], (event) => {
           if (event.type === "toolCall" && event.name === CONVENE.name) plan ??= readConvene(event.arguments, handles);
         });
         if (convened.cancelled || stopped()) {
@@ -269,7 +272,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
             const { end, said } = await agentLoop({
               model,
               effort,
-              history: buildMemberMessages(now, thread, systemPrompt, handles, images, brief, members),
+              history: buildMemberMessages(now, thread, instructions, handles, images, brief, members),
               tools: AGENT_TOOLS,
               env: environment(doc, thread, replyId, seen),
               handles,
@@ -281,7 +284,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
               },
               leanChecks,
               mind: { reasoning: "", thought: 0 },
-              maxRounds: MEMBER_ROUNDS,
+              maxRounds: roundsFor(MEMBER_ROUNDS, effort),
               stopped,
               onRequest: (requestId, active) => track(replyId, requestId, active),
               onStream: soon,
@@ -306,7 +309,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
         seminar.status = "summing";
         publish();
         const reports = seminar.members.map((m) => ({ role: m.role, objective: m.objective, report: m.report ?? (m.error ? `Failed: ${m.error}` : "") }));
-        const summed = await ask(buildSummaryMessages(await latest(), thread, systemPrompt, handles, reports), [], (event) => {
+        const summed = await ask(buildSummaryMessages(await latest(), thread, instructions, handles, reports), [], (event) => {
           if (event.type === "delta") {
             summary += event.text;
             soon();
@@ -417,7 +420,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
           return;
         }
       }
-      const messages = buildMessages(doc, thread, systemPrompt, images, literature);
+      const messages = buildMessages(doc, thread, instructionsFor(systemPrompt, effort), images, literature);
 
       let content = "";
       let reasoning = "";

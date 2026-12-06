@@ -5,7 +5,8 @@
 
 import { errorMessage } from "./api";
 import { findReference, formatEntry, withReference } from "./bibtex";
-import { documentAsText, numberBlocks } from "./doc";
+import { documentAsText, figureKind, numberBlocks } from "./doc";
+import { checkDrawing as drawingProblems, prepareDrawing } from "./drawing";
 import { parseGraph } from "./graph/spec";
 import { leadingLabel, newId } from "./text";
 import type { AgentChange, AgentRun, Block, Doc, DocumentSummary, LeanCheck, LiteratureSearch, Paper, Status, StoredLeanCheck, ToolCall, ToolSpec, ToolView } from "./types";
@@ -52,7 +53,7 @@ export const AGENT_TOOLS: ToolSpec[] = [
   {
     name: "insert_block",
     description:
-      "Add a block: a statement, a proof, a remark, a graph (a ```graph or ```graph3d fence) or Lean code (a ```lean fence). One block per paragraph, statement or proof.",
+      "Add a block: a statement, a proof, a remark, a graph (a ```graph or ```graph3d fence), a drawing (a ```svg fence) or Lean code (a ```lean fence). One block per paragraph, statement or proof.",
     parameters: object(
       {
         after: { type: "string", description: 'The handle to insert after, or "start" or "end".' },
@@ -105,6 +106,12 @@ export const AGENT_TOOLS: ToolSpec[] = [
     description:
       "Check graph code before putting it in the document: returns what each line draws and any errors. The code is what goes inside a ```graph (dim 2) or ```graph3d (dim 3) fence.",
     parameters: object({ code: { type: "string" }, dim: { type: "integer", enum: [2, 3] } }, ["code"]),
+  },
+  {
+    name: "check_drawing",
+    description:
+      "Check a drawing before putting it in the document: returns the size it's shown at and its title, or, by line, what would stop it showing. The code is the <svg> element that goes inside a ```svg fence.",
+    parameters: object({ code: { type: "string" } }, ["code"]),
   },
 ];
 
@@ -185,6 +192,8 @@ const failed = (output: string, label: string, detail?: string): ToolOutcome => 
 function labelOf(doc: Doc, id: string): string {
   const numbered = numberBlocks(doc.blocks).find((n) => n.block.id === id);
   if (!numbered) return "a block";
+  const figure = figureKind(numbered.block.source);
+  if (figure) return `a ${figure}`;
   return leadingLabel(numbered.block.source) || /^Equation /.test(numbered.label) ? numbered.label : `“${numbered.label.replace(/[.:,;]$/, "")}”`;
 }
 
@@ -223,6 +232,8 @@ export async function runTool(env: AgentEnv, handles: Handles, call: ToolCall): 
         return await checkLean(env, handles, args);
       case "check_graph":
         return checkGraph(args);
+      case "check_drawing":
+        return checkDrawing(args);
       case "search_literature":
         return await searchLiterature(env, text(args.query));
       case "add_reference":
@@ -502,6 +513,27 @@ export function checkGraph(args: Record<string, unknown>): ToolOutcome {
   for (const e of errors) if (e.kind === "error") lines.push(`line ${e.line + 1}: error: ${e.message}${e.missing.length ? ` (define ${e.missing.join(", ")}, e.g. as a slider)` : ""}`);
   const output = `${errors.length ? `${errors.length} ${errors.length === 1 ? "line has" : "lines have"} errors.` : "Every line parses."}\n${lines.join("\n")}`.trim();
   return { output, step: { label: errors.length ? "Checked a graph and found errors" : "Checked a graph", ok: !errors.length, view: { kind: "graph", code, dim } }, changes: [] };
+}
+
+/** What a drawing shows as, or what stops it showing. */
+export function checkDrawing(args: Record<string, unknown>): ToolOutcome {
+  // The fence is the document's, not the drawing's; take it off if it came along.
+  const code = text(args.code)
+    .trim()
+    .replace(/^```svg[ \t]*\n([\s\S]*?)\n?```$/, "$1");
+  const { problems, title } = drawingProblems(code);
+  const shown = problems.length ? null : prepareDrawing(code);
+  if (!shown) {
+    const lines = problems.map((p) => `line ${p.line}: ${p.message}`);
+    const output = `${lines.length || 1} ${lines.length > 1 ? "problems stop" : "problem stops"} it showing:\n${lines.join("\n") || "It has no </svg>: write the drawing between <svg …> and </svg>."}`;
+    return { output, step: { label: "Checked a drawing and found problems", ok: false, view: { kind: "drawing", code } }, changes: [] };
+  }
+  const named = title ? `, titled “${title}”` : ". Give it a <title> saying what it shows: it's what people read who can't see it";
+  return {
+    output: `It shows, ${shown.width} × ${shown.height} pixels in the document's column${named}.`,
+    step: { label: "Checked a drawing", ok: true, view: { kind: "drawing", code } },
+    changes: [],
+  };
 }
 
 /** Papers, numbered, as the model and the step's details show them. */

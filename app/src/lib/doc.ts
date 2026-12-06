@@ -84,12 +84,21 @@ export function numberBlocks(blocks: Block[]): NumberedBlock[] {
     const own = leadingLabel(block.source);
     const range = equationRange(numbers);
     let label: string;
+    const figure = figureKind(block.source);
     if (own) label = range ? `${own} · ${range}` : own;
     else if (range) label = lastLabel ? `${lastLabel} · ${range}` : `Equation ${range}`;
+    else if (figure) label = figure[0].toUpperCase() + figure.slice(1);
     else label = deriveTitle(block.source, 32) || "Empty paragraph";
     if (own) lastLabel = own;
     return { block, text, numbers, label };
   });
+}
+
+/** What a block is when it is one graph or drawing and nothing else. */
+export function figureKind(source: string): "graph" | "3D graph" | "drawing" | null {
+  const fence = /^```(graph3d|graph|svg)[ \t]*\n(?:(?!\n```)[\s\S])*\n```$/.exec(source.trim());
+  if (!fence) return null;
+  return fence[1] === "svg" ? "drawing" : fence[1] === "graph3d" ? "3D graph" : "graph";
 }
 
 export function blockContext(numbered: NumberedBlock): Context {
@@ -128,9 +137,13 @@ const PROPOSAL_HEADING =
 const SECTION_END =
   /^[ \t]*(?:#{1,6}[ \t]+\S|(?:\*\*)?Proposed (?:revision|addition)[ \t]*:?(?:\*\*)?[ \t]*:?[ \t]*$)/im;
 
+/**
+ * A proposal wrapped whole in a fence for its text ("```latex"), unwrapped. A graph, drawing or
+ * Lean file keeps its fence: it is the block.
+ */
 function unfence(text: string): string {
-  const fenced = /^```[\w-]*\n([\s\S]*?)\n```$/.exec(text.trim());
-  return (fenced ? fenced[1] : text).trim();
+  const fenced = /^```(markdown|md|latex|tex|text|txt|plaintext)?\n([\s\S]*?)\n```$/.exec(text.trim());
+  return (fenced ? fenced[2] : text).trim();
 }
 
 /**

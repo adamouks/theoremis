@@ -259,10 +259,14 @@ export type AgentStep =
       view?: ToolView;
     };
 
-/** What a tool step shows besides what it did: what Lean said, the graph it read, the papers it found. */
+/**
+ * What a tool step shows besides what it did: what Lean said, the graph or drawing it read, the
+ * papers it found.
+ */
 export type ToolView =
   | { kind: "lean"; code: string; check: LeanCheck }
   | { kind: "graph"; code: string; dim: 2 | 3 }
+  | { kind: "drawing"; code: string }
   | { kind: "papers"; papers: Paper[] };
 
 /**

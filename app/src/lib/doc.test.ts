@@ -7,6 +7,16 @@ import type { Block, Doc, Thread } from "./types";
 const block = (source: string, extra: Partial<Block> = {}): Block => ({ id: source.slice(0, 12), source, ...extra });
 
 describe("numberBlocks", () => {
+  it("names a block that is one graph or drawing for what it is", () => {
+    const labels = numberBlocks([
+      { id: "g", source: "```graph\ny = x^2\n```" },
+      { id: "s", source: "```graph3d\nz = x y\n```" },
+      { id: "d", source: '```svg\n<svg viewBox="0 0 1 1"></svg>\n```' },
+      { id: "t", source: "```graph\ny = x\n```\n\nThe line $y = x$." },
+    ]).map((n) => n.label);
+    expect(labels).toEqual(["Graph", "3D graph", "Drawing", "graph"]);
+  });
+
   it("numbers equations across blocks and labels each block", () => {
     const blocks = [
       block("**Conjecture 1.** *Claim:*\n\n$$\nx=y\n$$", { status: "open" }),
@@ -80,6 +90,12 @@ describe("extractRevision", () => {
 
   it("accepts bold headings and fenced blocks", () => {
     expect(extractRevision("**Proposed revision:**\n```latex\nx = y\n```")).toBe("x = y");
+  });
+
+  it("keeps the fence of a graph or drawing, which is the block itself", () => {
+    const drawing = '```svg\n<svg viewBox="0 0 4 3"><rect width="1" height="1"/></svg>\n```';
+    expect(splitProposals(`A picture of it.\n\n### Proposed addition\n\n${drawing}`).addition).toBe(drawing);
+    expect(extractRevision("### Proposed revision\n\n```graph\ny = x^2\n```")).toBe("```graph\ny = x^2\n```");
   });
 
   it("returns null when nothing is proposed", () => {

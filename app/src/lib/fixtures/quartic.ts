@@ -178,6 +178,38 @@ theorem m_neg_iff (a : ℝ) : m a < 0 ↔ 1 < a := by
 
 end Quartic`.replace(/\\`/g, "`");
 
+/** A drawing (lib/drawing.ts) of the roots of $P_{1.4}$ on the real line. */
+export const QUARTIC_DRAWING = `<svg viewBox="0 0 480 110">
+  <title>The real line for a = 1.4: the four roots of Pₐ, at ±0.65 and ±1.54, and the two intervals where Pₐ &lt; 0</title>
+  <g fill="#cfdaec">
+    <rect x="85.73" y="44" width="89.45" height="16"/>
+    <rect x="304.82" y="44" width="89.45" height="16"/>
+  </g>
+  <line x1="30" y1="60" x2="450" y2="60" stroke="#1d2025" stroke-width="1.5"/>
+  <g stroke="#1d2025" stroke-width="1.5">
+    <line x1="40" y1="55" x2="40" y2="65"/>
+    <line x1="140" y1="55" x2="140" y2="65"/>
+    <line x1="240" y1="55" x2="240" y2="65"/>
+    <line x1="340" y1="55" x2="340" y2="65"/>
+    <line x1="440" y1="55" x2="440" y2="65"/>
+  </g>
+  <g fill="#1d2025">
+    <circle cx="85.73" cy="60" r="3.5"/>
+    <circle cx="175.18" cy="60" r="3.5"/>
+    <circle cx="304.82" cy="60" r="3.5"/>
+    <circle cx="394.27" cy="60" r="3.5"/>
+  </g>
+  <g font-family="serif" font-size="14" text-anchor="middle" fill="#1d2025">
+    <text x="40" y="84">−2</text>
+    <text x="140" y="84">−1</text>
+    <text x="240" y="84">0</text>
+    <text x="340" y="84">1</text>
+    <text x="440" y="84">2</text>
+    <text x="130.45" y="34">Pₐ &lt; 0</text>
+    <text x="349.55" y="34">Pₐ &lt; 0</text>
+  </g>
+</svg>`;
+
 let n = 0;
 const block = (source: string, extra: Partial<Block> = {}): Block => ({ id: `q${++n}`, source, ...extra });
 
@@ -224,6 +256,8 @@ export function quarticDocument(): Doc {
     block(
       "Both pictures agree with Theorem 2: the minimum over $x$ is positive for $a < 1$, zero at $a = 1$, and negative beyond.",
     ),
+    block("Past the threshold the four real roots split the line into intervals where $P_a$ changes sign, as below for $a = 1.4$."),
+    block(`\`\`\`svg\n${QUARTIC_DRAWING}\n\`\`\``),
     block("## 3 Lean 4 formalization"),
     block(
       "The statements of Theorems 1 and 2 have been formalized in Lean 4 with Mathlib. The file below defines $P_a$ and the piecewise minimum $m$, proves the lower bound, the attainment of the minimum, the sharp criterion and its strict version, and checks a table of values by evaluation.",
@@ -255,8 +289,8 @@ export function quarticDocument(): Doc {
 
 /**
  * Phrases a complete printed copy shows once each, in this order: every section, the long
- * statements and proofs, both graphs' captions, the Lean file's first and last lines, and the
- * prose after it.
+ * statements and proofs, both graphs' captions, the line before the drawing, the Lean file's
+ * first and last lines, and the prose after it.
  */
 export const QUARTIC_PHRASES = [
   "parameterized quartic ÉLISE MOREAU",
@@ -276,6 +310,7 @@ export const QUARTIC_PHRASES = [
   "The two pictures below show the family",
   "In space, the surface",
   "Both pictures agree with Theorem 2",
+  "Past the threshold the four real roots",
   "3 Lean 4 formalization",
   "The statements of Theorems 1 and 2 have been formalized",
   "import Mathlib",

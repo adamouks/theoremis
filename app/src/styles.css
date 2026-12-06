@@ -3448,22 +3448,31 @@ button.gutter-status:hover {
 }
 
 /* A block that is only a graph shows in the graph's own frame, drawn live. */
-.tool-block.is-graph {
+.tool-block.is-figure {
   overflow: visible;
   border: 0;
   background: none;
 }
 
-.tool-block.is-graph .tool-block__text {
+.tool-block.is-figure .tool-block__text {
   padding: 0;
 }
 
-.tool-block.is-graph .graph {
+.tool-block.is-figure :is(.graph, .drawing) {
   margin: 0;
+}
+
+.tool-block.is-figure .graph,
+.tool-block.is-figure .drawing__paper {
   border-radius: 12px;
 }
 
-.seminar-member .tool-block.is-graph .graph {
+.tool-block.is-figure .drawing__paper {
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.seminar-member .tool-block.is-figure .graph,
+.seminar-member .tool-block.is-figure .drawing__paper {
   border-radius: 8px;
 }
 
@@ -5426,6 +5435,146 @@ button.gutter-status:hover {
   color: var(--pencil);
 }
 
+/* Drawings ---------------------------------------------------------------- */
+
+/* A drawing the collaborator wrote in SVG (components/Drawing.tsx): an illustration on white,
+   like a figure from a paper, on a dark page too. */
+.drawing {
+  display: block;
+  margin: 0.6em 0;
+}
+
+.drawing__paper {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.drawing__paper img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  /* Its own size, shrunk to fit without stretching. */
+  width: auto;
+  height: auto;
+}
+
+@media (prefers-color-scheme: dark) {
+  .drawing__paper {
+    box-shadow: 0 0 0 1px var(--rule);
+  }
+}
+
+/* In the document, the paper is as wide as its drawing, centred like a figure. */
+.markdown--doc .drawing__paper {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+/* In a reply, on the panel's grey, as a card like the code around it. */
+.markdown--ai .drawing__paper {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.markdown--ai .drawing__paper img {
+  max-height: 300px;
+}
+
+/* On white in either appearance, so in the paper's own colours. */
+.drawing__copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #d8dce2;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3e444d;
+  opacity: 0;
+}
+
+.drawing__paper:hover .drawing__copy,
+.drawing__copy:focus-visible {
+  opacity: 1;
+}
+
+.drawing__copy:hover {
+  border-color: #c3c9d1;
+  color: #1d2025;
+}
+
+.drawing__copy:focus-visible {
+  outline-color: #2457a4;
+}
+
+/* Still arriving in a reply. */
+.drawing--pending {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 120px;
+  border-radius: 8px;
+  border: 1px dashed var(--rule-strong);
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--pencil);
+}
+
+.markdown--ai .drawing--pending {
+  border-radius: 12px;
+}
+
+/* One that can't be shown says why, above its code. */
+.drawing--failed {
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px dashed var(--rule-strong);
+  font-family: var(--sans);
+}
+
+.markdown--ai .drawing--failed {
+  border-radius: 12px;
+}
+
+.drawing__error {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.drawing__code {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--rule-soft);
+  background: var(--desk);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre;
+  color: var(--ink-2);
+}
+
+/* Inside its box, whose corners clip anything outside. */
+.drawing__code:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Imports ----------------------------------------------------------------- */
 
 .import-dialog {
@@ -6239,7 +6388,7 @@ button.gutter-status:hover {
   widows: 3;
 }
 
-.print-root :is(.figure, .katex-display, tr) {
+.print-root :is(.figure, .drawing, .katex-display, tr) {
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -6338,6 +6487,30 @@ button.gutter-status:hover {
 .print-root .figure--graph img {
   width: 100%;
   max-height: none;
+}
+
+/* Drawings print as the figures they are: no card, no button. */
+.print-root .drawing__paper {
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.print-root .drawing__paper img {
+  max-height: 180mm;
+}
+
+.print-root .drawing__copy {
+  display: none;
+}
+
+.print-root .drawing__code {
+  max-height: none;
+  overflow: visible;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #111;
 }
 
 @media print {

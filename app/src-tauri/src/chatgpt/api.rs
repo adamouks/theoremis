@@ -13,8 +13,16 @@ use crate::providers::{
 };
 
 const LIST_TIMEOUT: Duration = Duration::from_secs(15);
-/// A deadline for the whole reply, body included.
-const REPLY_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// A deadline for the whole reply, body included: longer at the efforts that reason longest,
+/// which can think for many minutes before they write.
+fn reply_timeout(effort: Option<&str>) -> Duration {
+    Duration::from_secs(match effort {
+        Some("xhigh") => 60 * 60,
+        Some("high") => 30 * 60,
+        _ => 10 * 60,
+    })
+}
 
 #[derive(Deserialize)]
 struct Catalog {
@@ -145,7 +153,8 @@ pub async fn stream_chat(
     };
     let response = loop {
         let body = request_body(model, messages, tools, options);
-        match post(http, base_url, access_token, &body).await? {
+        let timeout = reply_timeout(options.effort);
+        match post(http, base_url, access_token, &body, timeout).await? {
             Sent::Accepted(response) => break response,
             Sent::Rejected(status, body) => match options.without_refused(&body) {
                 Some(fewer) if status == 400 => options = fewer,
@@ -284,13 +293,14 @@ async fn post(
     base_url: &str,
     access_token: &str,
     body: &Value,
+    timeout: Duration,
 ) -> AppResult<Sent> {
     let response = http
         .post(format!("{base_url}/responses"))
         .bearer_auth(access_token)
         .header("accept", "text/event-stream")
         .json(body)
-        .timeout(REPLY_TIMEOUT)
+        .timeout(timeout)
         .send()
         .await
         .map_err(network_error)?;
@@ -600,6 +610,14 @@ mod tests {
         assert_eq!(body["tools"][0]["name"], "check_lean");
         assert_eq!(body["tools"][0]["parameters"]["type"], "object");
         assert_eq!(body["include"], json!(["reasoning.encrypted_content"]));
+    }
+
+    #[test]
+    fn gives_the_harder_efforts_longer_to_answer() {
+        assert_eq!(reply_timeout(None), Duration::from_secs(600));
+        assert_eq!(reply_timeout(Some("medium")), Duration::from_secs(600));
+        assert!(reply_timeout(Some("high")) > reply_timeout(Some("medium")));
+        assert!(reply_timeout(Some("xhigh")) > reply_timeout(Some("high")));
     }
 
     #[test]

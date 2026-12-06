@@ -1,7 +1,8 @@
 // A document as a LaTeX source a mathematician can keep working on, send to a journal or post
 // to arXiv: amsart, compiled by pdfLaTeX. Statements and proofs become amsthm environments that
 // keep the names and numbers they have in Theoremis; display equations are numbered by LaTeX in
-// the same order Theoremis numbers them; figures and graphs become files beside the source.
+// the same order Theoremis numbers them; figures, graphs and drawings become files beside the
+// source.
 
 import type { Nodes, Parent, PhrasingContent, Root, RootContent, Table } from "mdast";
 import remarkGfm from "remark-gfm";
@@ -9,13 +10,17 @@ import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { STATUS_INFO } from "./doc";
+import { checkDrawing, prepareDrawing, SHOWN } from "./drawing";
 import { normalizeMath } from "./text";
 import type { Doc } from "./types";
 
-/** A file the source refers to, under `figures/`, and where its contents come from. */
+/**
+ * A file the source refers to, under `figures/`, and where its contents come from: a drawing is
+ * included as a PNG, with its SVG beside it.
+ */
 export interface LatexFigure {
   path: string;
-  from: { asset: string } | { graph: string; dim: 2 | 3 };
+  from: { asset: string } | { graph: string; dim: 2 | 3 } | { drawing: string; as: "png" | "svg" };
 }
 
 export interface LatexExport {
@@ -31,6 +36,8 @@ export interface LatexOptions {
   bibliography?: string;
   /** Whether a graph could be pictured. One that couldn't is kept as its code. */
   pictured?: (code: string, dim: 2 | 3) => boolean;
+  /** Whether a drawing could be pictured. One that couldn't is kept as its code. */
+  drawn?: (code: string) => boolean;
   /** When the export was made, for the note at the top. */
   date?: Date;
 }
@@ -54,10 +61,19 @@ interface Context {
   footnotes: Map<string, RootContent[]>;
   graphs: number;
   pictured: (code: string, dim: 2 | 3) => boolean;
+  drawings: number;
+  drawn: (code: string) => boolean;
 }
 
 export function documentToLatex(doc: Doc, options: LatexOptions = {}): LatexExport {
-  const ctx: Context = { figures: [], footnotes: new Map(), graphs: 0, pictured: options.pictured ?? (() => true) };
+  const ctx: Context = {
+    figures: [],
+    footnotes: new Map(),
+    graphs: 0,
+    pictured: options.pictured ?? (() => true),
+    drawings: 0,
+    drawn: options.drawn ?? ((code) => checkDrawing(code).problems.length === 0),
+  };
   const body: string[] = [];
   for (const block of doc.blocks) {
     if (block.suggestion || !block.source.trim()) continue;
@@ -258,6 +274,16 @@ function code(language: string, value: string, ctx: Context): string {
       return `\\begin{figure}[htbp]\n\\centering\n\\includegraphics[width=0.8\\linewidth]{${path}}\n\\end{figure}`;
     }
     return `% A ${dim}D graph from Theoremis, drawn there from this code:\n${verbatim(value)}`;
+  }
+  if (language === "svg") {
+    const drawing = ctx.drawn(value) ? prepareDrawing(value) : null;
+    if (!drawing) return `% A drawing from Theoremis that couldn't be pictured; its SVG:\n${verbatim(value)}`;
+    ctx.drawings++;
+    const path = `figures/drawing-${ctx.drawings}`;
+    ctx.figures.push({ path: `${path}.png`, from: { drawing: value, as: "png" } }, { path: `${path}.svg`, from: { drawing: value, as: "svg" } });
+    // As wide, against the column, as it's shown in Theoremis: a narrow drawing stays narrow.
+    const width = Math.min(1, (0.8 * drawing.width) / SHOWN.width).toFixed(2);
+    return `\\begin{figure}[htbp]\n\\centering\n% ${path}.svg is this drawing as a vector original.\n\\includegraphics[width=${width}\\linewidth]{${path}.png}\n\\end{figure}`;
   }
   return verbatim(value, language === "lean" || language === "lean4");
 }

@@ -158,6 +158,22 @@ describe("Auto mode tools", () => {
     expect((await h.call("read_document", {})).output).toContain("[B1]");
   });
 
+  it("checks drawings, and names the blocks they make", async () => {
+    const h = harness(start());
+    const code = '<svg viewBox="0 0 400 300"><title>Five unit squares in a square</title><rect width="100" height="100"/></svg>';
+    const good = await h.call("check_drawing", { code: `\`\`\`svg\n${code}\n\`\`\`` });
+    expect(good.output).toBe("It shows, 560 × 420 pixels in the document's column, titled “Five unit squares in a square”.");
+    // The fence came off: the view holds the drawing itself.
+    expect(good.step).toEqual({ label: "Checked a drawing", ok: true, view: { kind: "drawing", code } });
+    const untitled = await h.call("check_drawing", { code: '<svg viewBox="0 0 10 10"></svg>' });
+    expect(untitled.output).toContain("Give it a <title>");
+    const broken = await h.call("check_drawing", { code: '<svg viewBox="0 0 10 10">\n<text>a &le; b</text>\n<g></svg>' });
+    expect(broken.step).toMatchObject({ ok: false, label: "Checked a drawing and found problems", view: { kind: "drawing" } });
+    expect(broken.output).toMatch(/^2 problems stop it showing:\nline 2: “&le;” isn’t defined in SVG[\s\S]*\nline 3: <\/svg> closes <g>/);
+    const added = await h.call("insert_block", { after: "B2", text: `\`\`\`svg\n${code}\n\`\`\`` });
+    expect(added.step.label).toBe("Added a drawing");
+  });
+
   it("undoes a run in reverse, even after the person moved things", async () => {
     const h = harness(start());
     await h.call("edit_block", { block: "B1", text: "**Theorem 1.** Changed." });
@@ -201,5 +217,17 @@ describe("Auto mode requests", () => {
     expect(messages[0].content).toContain("[B1] Theorem 1");
     expect(messages[2].content).toBe("Done.\n\n[In Auto mode you did the following: Rewrote Proof.]");
     expect(describeRun({ status: "done", steps: [], changes: [] })).toBe("");
+  });
+
+  it("cuts a long drawing short in the prompt, and read_document shows it whole", () => {
+    const drawing = `\`\`\`svg\n<svg viewBox="0 0 400 300"><title>A tiling</title>${'<rect width="9" height="9"/>'.repeat(100)}</svg>\n\`\`\``;
+    const doc = makeDoc([block("a", "**Lemma 1.** Tiles.", { status: "open" }), block("d", drawing)]);
+    const thread: Thread = { id: "t1", title: "t", createdAt: 0, updatedAt: 0, messages: [{ id: "u1", role: "user", content: "Draw it.", mode: "ask", createdAt: 0 }] };
+    const system = buildAgentMessages(doc, thread, "", new Handles(doc.blocks))[0].content;
+    expect(system).toContain("a drawing: a packing or tiling");
+    expect(system).toContain("a drawing with check_drawing");
+    expect(system).toMatch(/\[… \d+ more characters of this drawing \(“A tiling”\); read_document shows it whole\]/);
+    expect(system).not.toContain(drawing);
+    expect(documentForAgent(doc, new Handles(doc.blocks))).toContain(drawing);
   });
 });

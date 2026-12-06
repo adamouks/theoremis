@@ -6,7 +6,7 @@
 // - the Lean file, over a page long, continues across pages, every line of it;
 // - no displayed equation runs outside the column, and no equation number overlaps its equation;
 // - nothing scrolls or clips, so nothing is hidden;
-// - both graphs print as pictures drawn for paper;
+// - both graphs print as pictures drawn for paper, and the drawing as its picture;
 // - pages are filled: no page but the last ends with much of it empty, unless the next page
 //   starts with a figure too tall for the space left (figures are kept whole).
 //
@@ -80,8 +80,9 @@ try {
       })
       .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join(".")}`);
     const graphs = [...document.querySelectorAll(".print-root .figure--graph img")].map((img) => ({ complete: img.complete, width: img.naturalWidth, shown: Math.round(rect(img).width) }));
+    const drawings = [...document.querySelectorAll(".print-root .drawing img")].map((img) => ({ complete: img.complete, width: img.naturalWidth, shown: Math.round(rect(img).width) }));
     const column = Math.round(rect(document.querySelector(".print-doc")).width);
-    return { blocks, equations, clipped, graphs, column, pending: document.querySelectorAll("[data-graph-pending]").length };
+    return { blocks, equations, clipped, graphs, drawings, column, pending: document.querySelectorAll("[data-graph-pending]").length };
   });
 
   check(JSON.stringify(layout.blocks) === JSON.stringify(expected.blocks), `blocks printed ${layout.blocks.length}, expected ${expected.blocks.length}, in order`);
@@ -93,6 +94,8 @@ try {
   check(layout.pending === 0, `${layout.pending} graphs still waiting for pictures`);
   check(layout.graphs.length === 2, `${layout.graphs.length} graph pictures, expected 2`);
   for (const g of layout.graphs) check(g.complete && g.width >= 1200 && g.shown >= layout.column - 2, `a graph picture is ${g.width}px, shown ${g.shown}px of ${layout.column}px`);
+  check(layout.drawings.length === 1, `${layout.drawings.length} drawings, expected 1`);
+  for (const d of layout.drawings) check(d.complete && d.width > 0 && d.shown >= 400, `the drawing is ${d.width}px, shown ${d.shown}px of ${layout.column}px`);
   check(errors.length === 0, `page errors: ${errors.slice(0, 3).join(" | ")}`);
 
   for (const format of ["A4", "Letter"]) {

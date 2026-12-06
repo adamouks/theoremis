@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { assetUrl } from "../lib/api";
+import { DrawingFence } from "./Drawing";
 import { GraphBlock } from "./graph/GraphBlock";
 import { graphKey, type GraphPicture } from "./graph/graphPicture";
 import { citationLinkKeys, linkCitations } from "../lib/citations";
@@ -224,6 +225,7 @@ function CodeBlock({ children, ...props }: ComponentProps<"pre">) {
       : "";
   const language = /language-([\w+-]+)/.exec(className)?.[1];
   if (language === "graph" || language === "graph3d") return <GraphFence language={language} code={textOf(children).replace(/\n$/, "")} />;
+  if (language === "svg") return <DrawingFence code={textOf(children).replace(/\n$/, "")} />;
 
   return (
     <div className="code-block">

@@ -1,9 +1,10 @@
 // What a tool step made, shown on the rail beneath it, after assistant-ui's generative UI (MIT,
-// see THIRD_PARTY_NOTICES.md): a block it wrote, as it reads (a graph in it drawn live), Lean's
-// verdict and errors, the papers a search found. A step with nothing to show keeps its label, and
+// see THIRD_PARTY_NOTICES.md): a block it wrote, as it reads (a graph in it drawn live, a drawing
+// as a picture), Lean's verdict and errors, the papers a search found. A step with nothing to show keeps its label, and
 // its details if it has any, as assistant-ui's tool fallback does.
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { checkDrawing } from "../../lib/drawing";
 import { parseGraph } from "../../lib/graph/spec";
 import type { AgentChange, AgentStep, LeanMessage, Paper, ToolView as View } from "../../lib/types";
 import { ChevronDown } from "../Icons";
@@ -34,6 +35,7 @@ export function ToolView({ step }: { step: ToolStep }) {
   if (view?.kind === "lean") return <LeanView view={view} />;
   if (view?.kind === "papers") return view.papers.length ? <PapersView papers={view.papers} scope={scope} /> : null;
   if (view?.kind === "graph") return step.ok ? null : <GraphErrors view={view} />;
+  if (view?.kind === "drawing") return step.ok ? null : <DrawingErrors code={view.code} />;
   const [from, count] = step.changed ?? [0, 0];
   const change = count === 1 ? scope.changes[from] : undefined;
   if (change?.kind === "header") {
@@ -51,16 +53,16 @@ export function ToolView({ step }: { step: ToolStep }) {
 /** Graphs in a step's preview are read-only, with their expressions folded away. */
 const PREVIEW_GRAPHS = { editable: false, compact: true, folded: true };
 
-/** A block that is only a graph, which is shown in its own frame. */
-const onlyGraph = (text: string | undefined) => !!text && /^```graph(3d)?\n[\s\S]*\n```$/.test(text.trim());
+/** A block that is only a graph or a drawing, which is shown in its own frame. */
+const onlyFigure = (text: string | undefined) => !!text && /^```(graph(3d)?|svg)\n[\s\S]*\n```$/.test(text.trim());
 
 /** A block as the step left it: rewritten (with the old text a click away), added or removed. */
 function BlockView({ before, after }: { before?: string; after?: string }) {
   const [compare, setCompare] = useState(false);
   const removed = after === undefined;
-  const graph = onlyGraph(after ?? before) && !compare;
+  const figure = onlyFigure(after ?? before) && !compare;
   return (
-    <div className={`tool-view tool-block${removed ? " is-removed" : ""}${graph ? " is-graph" : ""}`}>
+    <div className={`tool-view tool-block${removed ? " is-removed" : ""}${figure ? " is-figure" : ""}`}>
       {compare && before !== undefined && (
         <div className="tool-block__old">
           <span className="tool-block__label">Before</span>
@@ -84,11 +86,11 @@ function BlockView({ before, after }: { before?: string; after?: string }) {
 }
 
 /**
- * Long text cut to a few lines, with a way to read the rest. A graph is never cut: it's drawn
- * live, and half a graph is no use.
+ * Long text cut to a few lines, with a way to read the rest. A graph or drawing is never cut:
+ * half a picture is no use.
  */
 function Clamp({ text }: { text: string }) {
-  const graph = /```graph/.test(text);
+  const figure = /```(graph|svg)/.test(text);
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
@@ -98,17 +100,17 @@ function Clamp({ text }: { text: string }) {
   useEffect(() => {
     const box = outer.current;
     const content = inner.current;
-    if (graph || all || !box || !content) return;
+    if (figure || all || !box || !content) return;
     const measure = () => setLong(box.scrollHeight > box.clientHeight + 2);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(content);
     return () => observer.disconnect();
-  }, [graph, all, text]);
+  }, [figure, all, text]);
 
   return (
     <>
-      <div ref={outer} className={`tool-clamp${graph || all ? "" : " is-clamped"}${long && !all ? " is-long" : ""}`}>
+      <div ref={outer} className={`tool-clamp${figure || all ? "" : " is-clamped"}${long && !all ? " is-long" : ""}`}>
         <div ref={inner}>
           <GraphContext.Provider value={PREVIEW_GRAPHS}>
             <Markdown text={text} variant="diff" />
@@ -183,6 +185,27 @@ function GraphErrors({ view }: { view: Extract<View, { kind: "graph" }> }) {
         </ul>
       )}
       <Code label="the graph’s code" code={view.code} />
+    </div>
+  );
+}
+
+/** What is wrong with a drawing the collaborator checked. */
+function DrawingErrors({ code }: { code: string }) {
+  const problems = checkDrawing(code).problems;
+  return (
+    <div className="tool-view tool-lean tool-lean--failed">
+      {problems.length > 0 && (
+        <ul className="lean-check__messages tool-lean__messages">
+          {problems.slice(0, SHOWN_MESSAGES).map((p, i) => (
+            <li key={i} className="lean-msg lean-msg--error">
+              <span className="lean-msg__where">Line {p.line}</span>
+              <pre>{p.message}</pre>
+            </li>
+          ))}
+          {problems.length > SHOWN_MESSAGES && <li className="lean-check__more">and {problems.length - SHOWN_MESSAGES} more</li>}
+        </ul>
+      )}
+      <Code label="the drawing’s code" code={code} />
     </div>
   );
 }

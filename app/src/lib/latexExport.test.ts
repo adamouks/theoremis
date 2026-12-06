@@ -94,6 +94,26 @@ describe("LaTeX export", () => {
     expect(kept.tex).toContain("% A 3D graph from Theoremis, drawn there from this code:\n\\begin{verbatim}\nz = x y\n\\end{verbatim}");
   });
 
+  it("pictures drawings, as wide as Theoremis shows them, with their SVG beside them", () => {
+    const wide = '<svg viewBox="0 0 400 300"><title>Squares</title><rect x="1" y="1" width="9" height="9"/></svg>';
+    const tall = '<svg viewBox="0 0 100 400"><circle cx="50" cy="50" r="40"/></svg>';
+    const { tex, figures } = documentToLatex(makeDoc([block("w", `\`\`\`svg\n${wide}\n\`\`\``), block("t", `\`\`\`svg\n${tall}\n\`\`\``)]));
+    expect(figures).toEqual([
+      { path: "figures/drawing-1.png", from: { drawing: wide, as: "png" } },
+      { path: "figures/drawing-1.svg", from: { drawing: wide, as: "svg" } },
+      { path: "figures/drawing-2.png", from: { drawing: tall, as: "png" } },
+      { path: "figures/drawing-2.svg", from: { drawing: tall, as: "svg" } },
+    ]);
+    expect(tex).toContain("\\begin{figure}[htbp]\n\\centering\n% figures/drawing-1.svg is this drawing as a vector original.\n\\includegraphics[width=0.80\\linewidth]{figures/drawing-1.png}\n\\end{figure}");
+    // A tall drawing stays narrow: shown 105 pixels wide of 560.
+    expect(tex).toContain("\\includegraphics[width=0.15\\linewidth]{figures/drawing-2.png}");
+    expect(tex).toContain("\\usepackage{graphicx}");
+    // One that can't be pictured is kept as its code.
+    const broken = documentToLatex(makeDoc([block("b", "```svg\n<svg viewBox=\"0 0 1 1\"><text>a < b</text></svg>\n```")]));
+    expect(broken.figures).toEqual([]);
+    expect(broken.tex).toContain("% A drawing from Theoremis that couldn't be pictured; its SVG:\n\\begin{verbatim}\n<svg");
+  });
+
   it("escapes text, passes citations through and declares characters pdfLaTeX lacks", () => {
     const { tex } = documentToLatex(paper(), { bibliography: "references" });
     expect(tex).toContain("Costs 5\\% \\& more\\_than \\#1, as in \\cite[Thm. 2]{tao2006} and \\cite{gauss}.");

@@ -32,6 +32,7 @@ import { SeminarView } from "./ai/SeminarView";
 import { Sources } from "./ai/Sources";
 import { Working } from "./ai/Working";
 import { AutoTextarea } from "./AutoTextarea";
+import { LiveContext } from "./Drawing";
 import type { Pin } from "./Block";
 import { ArrowDown, ArrowUp, Check, ChevronDown, Close, CollaboratorGlyph, Copy, More, PanelRight, Paperclip, PlusLarge, Retry, StatusGlyph, StopSquare } from "./Icons";
 import { LeanCheckPanel } from "./LeanCheck";
@@ -493,45 +494,48 @@ function AssistantMessage({
         />
       )}
 
-      {seminar ? (
-        <SeminarView
-          run={seminar}
-          summary={message.content}
-          doc={doc}
-          model={message.model?.model}
-          startedAt={message.createdAt}
-          effort={message.effort}
-          streaming={streaming}
-          leanFooter={streaming ? undefined : leanFooter}
-          onShowBlock={actions.onShowBlock}
-          onUndo={() => actions.onUndoAgent(thread.id, message.id)}
-          onAddReference={actions.onAddReference}
-        />
-      ) : agent ? (
-        <AgentTimeline
-          run={agent}
-          doc={doc}
-          model={message.model?.model}
-          startedAt={message.createdAt}
-          effort={message.effort}
-          streaming={streaming}
-          leanFooter={streaming ? undefined : leanFooter}
-          onShowBlock={actions.onShowBlock}
-          onUndo={() => actions.onUndoAgent(thread.id, message.id)}
-          onAddReference={actions.onAddReference}
-        />
-      ) : message.content ? (
-        prose && <Markdown text={prose} variant="ai" codeFooter={streaming ? undefined : leanFooter} />
-      ) : (
-        streaming &&
-        !message.reasoning && (
-          <div className="thinking">
-            <Working>
-              {message.mode === "gaps" ? "Reviewing" : "Thinking"} with {message.model?.model ?? "the model"}…
-            </Working>
-          </div>
-        )
-      )}
+      {/* A drawing still arriving shows as one being drawn, not as a broken one. */}
+      <LiveContext.Provider value={streaming}>
+        {seminar ? (
+          <SeminarView
+            run={seminar}
+            summary={message.content}
+            doc={doc}
+            model={message.model?.model}
+            startedAt={message.createdAt}
+            effort={message.effort}
+            streaming={streaming}
+            leanFooter={streaming ? undefined : leanFooter}
+            onShowBlock={actions.onShowBlock}
+            onUndo={() => actions.onUndoAgent(thread.id, message.id)}
+            onAddReference={actions.onAddReference}
+          />
+        ) : agent ? (
+          <AgentTimeline
+            run={agent}
+            doc={doc}
+            model={message.model?.model}
+            startedAt={message.createdAt}
+            effort={message.effort}
+            streaming={streaming}
+            leanFooter={streaming ? undefined : leanFooter}
+            onShowBlock={actions.onShowBlock}
+            onUndo={() => actions.onUndoAgent(thread.id, message.id)}
+            onAddReference={actions.onAddReference}
+          />
+        ) : message.content ? (
+          prose && <Markdown text={prose} variant="ai" codeFooter={streaming ? undefined : leanFooter} />
+        ) : (
+          streaming &&
+          !message.reasoning && (
+            <div className="thinking">
+              <Working>
+                {message.mode === "gaps" ? "Reviewing" : "Thinking"} with {message.model?.model ?? "the model"}…
+              </Working>
+            </div>
+          )
+        )}
+      </LiveContext.Provider>
 
       {message.error && (
         <div className="msg__error" role="alert">

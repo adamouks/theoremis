@@ -1,8 +1,10 @@
-// Exporting a document: its LaTeX source (lib/latexExport.ts), with its figures, graphs and
-// references as files beside it in a ZIP when it has any, saved where the person chooses.
+// Exporting a document: its LaTeX source (lib/latexExport.ts), with its figures, graphs, drawings
+// and references as files beside it in a ZIP when it has any, saved where the person chooses.
 
+import { drawingPicture } from "../components/Drawing";
 import { graphPicture } from "../components/graph/graphPicture";
 import { api, assetUrl } from "./api";
+import { DRAWING_FENCE, prepareDrawing } from "./drawing";
 import { documentToLatex, exportName } from "./latexExport";
 import { macroSource, readMacros } from "./macros";
 import type { Doc } from "./types";
@@ -12,16 +14,21 @@ const GRAPH_FENCE = /```(graph3d|graph)[ \t]*\n([\s\S]*?)\n```/g;
 
 /** Exports `doc` as LaTeX. Resolves to where it was saved, or null if the person cancelled. */
 export async function exportLatex(doc: Doc, author: string): Promise<string | null> {
-  // Graphs are pictured first, so a graph that can't be is kept as its code instead. Their
-  // numbers are drawn into the pictures, so the fonts must be ready.
+  // Graphs and drawings are pictured first, so one that can't be is kept as its code instead.
+  // Their numbers and labels are drawn into the pictures, so the fonts must be ready.
   await document.fonts?.ready;
   const pictures = new Map<string, string>();
+  const drawings = new Map<string, string>();
   for (const block of doc.blocks) {
     if (block.suggestion) continue;
     for (const [, language, code] of block.source.matchAll(GRAPH_FENCE)) {
       const dim = language === "graph3d" ? 3 : 2;
       const picture = await graphPicture(code, dim);
       if (picture) pictures.set(`${dim}:${code}`, picture.src);
+    }
+    for (const [, code] of block.source.matchAll(DRAWING_FENCE)) {
+      const picture = await drawingPicture(code);
+      if (picture) drawings.set(code, picture);
     }
   }
   const bibliography = doc.bibliography?.trim() ?? "";
@@ -30,6 +37,7 @@ export async function exportLatex(doc: Doc, author: string): Promise<string | nu
     macros: macroSource(readMacros(doc.macros)),
     bibliography: bibliography ? "references" : undefined,
     pictured: (code, dim) => pictures.has(`${dim}:${code}`),
+    drawn: (code) => drawings.has(code),
     date: new Date(),
   });
   const base = exportName(doc.title);
@@ -41,10 +49,15 @@ export async function exportLatex(doc: Doc, author: string): Promise<string | nu
   const files: { name: string; data: Uint8Array }[] = [{ name: `${base}.tex`, data: source }];
   if (cites) files.push({ name: "references.bib", data: new TextEncoder().encode(`${bibliography}\n`) });
   for (const figure of figures) {
+    const { from } = figure;
     const data =
-      "graph" in figure.from
-        ? dataUrlBytes(pictures.get(`${figure.from.dim}:${figure.from.graph}`)!)
-        : await assetForLatex(doc.id, figure.from.asset, figure.path);
+      "graph" in from
+        ? dataUrlBytes(pictures.get(`${from.dim}:${from.graph}`)!)
+        : "drawing" in from
+          ? from.as === "png"
+            ? dataUrlBytes(drawings.get(from.drawing)!)
+            : new TextEncoder().encode(`${prepareDrawing(from.drawing)!.svg}\n`)
+          : await assetForLatex(doc.id, from.asset, figure.path);
     if (data) files.push({ name: figure.path, data });
   }
   return api.saveFile(`${base}.zip`, "ZIP archive", await zip(files));

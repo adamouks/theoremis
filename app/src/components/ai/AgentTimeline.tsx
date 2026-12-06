@@ -21,6 +21,7 @@ export const WORKING: Record<string, string> = {
   set_title: "Retitling",
   check_lean: "Checking with Lean",
   check_graph: "Checking a graph",
+  check_drawing: "Checking a drawing",
   search_literature: "Searching the literature",
   add_reference: "Adding a reference",
 };
