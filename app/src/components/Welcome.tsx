@@ -22,11 +22,7 @@ interface Props {
   onFinish: (choice: WelcomeChoice, displayName: string) => Promise<void>;
 }
 
-const STEPS = ["Welcome", "Model", "Lean 4", "Start"] as const;
-
-function BetaTag() {
-  return <span className="beta-tag">Beta</span>;
-}
+const STEPS = ["Welcome", "Model", "Lean", "Start"] as const;
 
 /** The first-run introduction: what Theoremis is, what beta means, and getting set up. */
 export function Welcome(props: Props) {
@@ -60,13 +56,12 @@ export function Welcome(props: Props) {
         <header className="welcome__head">
           <span className="welcome__brand">
             <span className="wordmark">Theoremis</span>
-            <span className="tombstone" />
-            <BetaTag />
+            <span className="beta-tag">Beta</span>
           </span>
-          <ol className="welcome__steps" aria-label="Introduction steps">
+          <ol className="welcome__steps" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
             {STEPS.map((label, i) => (
-              <li key={label} className={i === step ? "is-current" : i < step ? "is-done" : ""}>
-                <span>{i + 1}</span>
+              <li key={label} className={i === step ? "is-current" : i < step ? "is-done" : ""} aria-current={i === step ? "step" : undefined}>
+                <span className="welcome__step-n">{i + 1}</span>
                 {label}
               </li>
             ))}
@@ -104,8 +99,7 @@ export function Welcome(props: Props) {
                 <div className="welcome-card__head">
                   <OpenAILogo size={16} />
                   <strong>ChatGPT</strong>
-                  <span className="welcome-card__tag">Your plan</span>
-                  <BetaTag />
+                  <span className="welcome-card__tag">Runs on your plan</span>
                 </div>
                 <ChatGptAccount session={props.chatgpt} onChange={props.onChatgptChange} />
               </div>
@@ -113,8 +107,7 @@ export function Welcome(props: Props) {
                 <div className="welcome-card__head">
                   <OllamaMark size={16} />
                   <strong>Ollama</strong>
-                  <span className="welcome-card__tag">On this computer</span>
-                  <BetaTag />
+                  <span className="welcome-card__tag">Runs on this computer</span>
                 </div>
                 <div className="account">
                   {ollamaReady ? (
@@ -136,19 +129,19 @@ export function Welcome(props: Props) {
                       Run open models privately on your computer.{" "}
                       {ollama?.available ? (
                         <>
-                          Ollama is running but has no models yet. Pull one with <code>ollama pull qwen3:8b</code>, then
+                          Ollama is running but has no models yet. Get one with <code>ollama pull qwen3:8b</code>, then
                           check again.
                         </>
                       ) : (
                         <>
-                          Install Ollama, pull a model with <code>ollama pull qwen3:8b</code>, then check again.
+                          Install Ollama, get a model with <code>ollama pull qwen3:8b</code>, then check again.
                         </>
                       )}
                     </p>
                   )}
                   <div className="account__actions">
                     {!ollama?.available && (
-                      <button type="button" className="button button--ghost button--small" onClick={() => void openUrl("https://ollama.com/download")}>
+                      <button type="button" className="button button--small" onClick={() => void openUrl("https://ollama.com/download")}>
                         Download Ollama
                         <ArrowUpRight size={10} />
                       </button>
@@ -168,9 +161,7 @@ export function Welcome(props: Props) {
 
         {step === 2 && (
           <section className="welcome__body">
-            <h1>
-              Check proofs in Lean 4. <BetaTag />
-            </h1>
+            <h1>Check proofs in Lean 4.</h1>
             <p className="welcome__lead">
               When the collaborator formalizes a step, Theoremis can check it with Lean against Mathlib, on your computer.
               A proof Lean accepts can mark the step verified. This is the newest part of Theoremis and entirely optional.
@@ -178,7 +169,7 @@ export function Welcome(props: Props) {
             <div className="welcome-card">
               <LeanSetup lean={props.lean} />
             </div>
-            <p className="welcome__hint">Setup keeps running in the background, so you can carry on. You'll also find it in Settings.</p>
+            <p className="welcome__hint">Setup keeps running in the background, so you can carry on. You’ll also find it in Settings.</p>
           </section>
         )}
 
@@ -225,7 +216,7 @@ export function Welcome(props: Props) {
             </button>
           )}
           {step < STEPS.length - 1 && (
-            <button type="button" className="button button--cream" onClick={() => setStep((s) => s + 1)}>
+            <button type="button" className="button button--primary" onClick={() => setStep((s) => s + 1)}>
               {step === 2 ? (props.lean.status?.ready || props.lean.progress ? "Continue" : "Maybe later") : "Continue"}
             </button>
           )}

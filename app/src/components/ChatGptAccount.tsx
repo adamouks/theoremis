@@ -69,7 +69,7 @@ export function ChatGptAccount({ session, onChange }: Props) {
               : "Plan usage wasn't granted, so ChatGPT models can't run here. Sign out and sign in again to allow it."}
           </p>
           <div className="account__actions">
-            <button type="button" className="button button--ghost button--small" onClick={() => void openUrl(CHATGPT_USAGE_URL)}>
+            <button type="button" className="button button--small" onClick={() => void openUrl(CHATGPT_USAGE_URL)}>
               Manage usage
               <ArrowUpRight size={10} />
             </button>

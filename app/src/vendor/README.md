@@ -6,17 +6,11 @@ clear. Each folder holds its upstream license. The full notices are in
 
 | Folder | What | From | License |
 | --- | --- | --- | --- |
-| `thinking-orbs/` | The animated canvas orb the collaborator shows while it thinks and works | [Libraries.dev](https://github.com/Jakubantalik/Libraries.dev) `packages/thinking-orbs/src` at `422180dd`, via [Agents Kit](https://github.com/agents-ui/agents-kit) at `d84eceae` | MIT |
-| `react-bits/` | `ShinyText`, `GradientText`, `StarBorder`, `ClickSpark`, `GradualBlur`, `SpotlightCard` | [React Bits](https://github.com/DavidHDev/react-bits) `src/ts-default` at `e12c2219` | MIT + Commons Clause |
+| `thinking-orbs/` | The animated canvas orb on the website's front page (`site/src/orb.ts`) | [Libraries.dev](https://github.com/Jakubantalik/Libraries.dev) `packages/thinking-orbs/src` at `422180dd`, via [Agents Kit](https://github.com/agents-ui/agents-kit) at `d84eceae` | MIT |
 
 Local changes, kept to what Theoremis's compiler settings require:
 
 - `thinking-orbs/engine/core.ts`: the unused `rMin` parameter of `paint` is named `_rMin`
   (`noUnusedParameters`). Its position and default are unchanged.
 
-Use these through the wrappers in `components/ai/`, which set Theoremis's colours, sizes and
-reduced-motion behaviour, rather than importing them directly.
-
-React Bits' Commons Clause allows using the components as part of Theoremis, including
-commercially, but not selling or redistributing the components themselves, alone or as a
-port. Don't copy them out of Theoremis into a component library.
+The app itself doesn't use the orb; the website imports it from here.

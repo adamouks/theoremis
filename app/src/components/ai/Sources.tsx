@@ -7,7 +7,7 @@ import { errorMessage } from "../../lib/api";
 import { findReference } from "../../lib/bibtex";
 import type { Literature, Paper } from "../../lib/types";
 import { Check, ChevronDown } from "../Icons";
-import { Orb, Shimmer } from "./effects";
+import { Working } from "./Working";
 
 export function Sources({
   literature,
@@ -26,8 +26,7 @@ export function Sources({
   if (literature.status === "searching") {
     return (
       <div className="agent-working">
-        <Orb activity="acting" />
-        <Shimmer>{literature.queries.length ? `Searching arXiv and Crossref for ${queries}…` : "Choosing what to search for…"}</Shimmer>
+        <Working>{literature.queries.length ? `Searching arXiv and Crossref for ${queries}…` : "Choosing what to search for…"}</Working>
       </div>
     );
   }
@@ -39,7 +38,7 @@ export function Sources({
     <div className="sources">
       <button type="button" className="sources__head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span>
-          Searched arXiv and Crossref for {queries} · {count ? `${count} ${count === 1 ? "paper" : "papers"}` : "nothing found"}
+          {count ? `Found ${count} ${count === 1 ? "paper" : "papers"}` : "Found nothing"} on arXiv and Crossref for {queries}
         </span>
         {count > 0 && <ChevronDown size={9} />}
       </button>
@@ -68,7 +67,7 @@ function Source({ n, paper, present, onAdd }: { n: number; paper: Paper; present
         <button type="button" className="source__title" title={paper.url} onClick={() => void openUrl(paper.url)}>
           {paper.title}
         </button>
-        <span className="source__meta">{[who, paper.year, paper.venue].filter(Boolean).join(" · ")}</span>
+        <span className="source__meta">{[who, paper.year, paper.venue].filter(Boolean).join(", ")}</span>
         {error && <span className="source__error">{error}</span>}
       </div>
       {present ? (

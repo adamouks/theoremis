@@ -14,6 +14,7 @@ import {
   type Window2D,
 } from "../../lib/graph/plot2d";
 import { paletteColor, type GraphSpec, type Item } from "../../lib/graph/spec";
+import { useDark } from "../../lib/useColorScheme";
 
 export interface GraphHandle {
   zoom: (factor: number) => void;
@@ -31,7 +32,7 @@ interface Props {
   handle?: Ref<GraphHandle>;
 }
 
-/** How the plane is coloured: dark in the app, light for print and export. */
+/** How the plane is coloured: as the app is on screen, light or dark, and light for print and export. */
 export interface PlaneTheme {
   background: string;
   gridMinor: string;
@@ -46,17 +47,17 @@ export interface PlaneTheme {
 }
 
 const DARK: PlaneTheme = {
-  background: "#1a1b21",
+  background: "#1b1d21",
   gridMinor: "rgba(255,255,255,0.045)",
   gridMajor: "rgba(255,255,255,0.1)",
-  axis: "rgba(236,237,242,0.55)",
-  label: "rgba(200,202,212,0.75)",
-  pointLabel: "rgba(236,237,242,0.9)",
+  axis: "rgba(230,232,235,0.55)",
+  label: "rgba(198,203,210,0.8)",
+  pointLabel: "rgba(230,232,235,0.92)",
   font: 11,
   color: (c) => c,
 };
 
-/** The palette's colours are light, for the dark plane; on paper each gets a deeper shade. */
+/** The palette's colours are light, for the dark plane; on a light plane each gets a deeper shade. */
 const ON_PAPER: Record<string, string> = {
   "#ff6b6b": "#e03131",
   "#4dabf7": "#1971c2",
@@ -79,6 +80,14 @@ export const PAPER: PlaneTheme = {
   font: 12,
   color: (c) => ON_PAPER[c.toLowerCase()] ?? c,
 };
+
+/** The plane on screen in the light appearance: as on paper, with the screen's smaller numbers. */
+const LIGHT: PlaneTheme = { ...PAPER, gridMinor: "rgba(0,0,0,0.045)", gridMajor: "rgba(0,0,0,0.1)", font: 11 };
+
+/** An item's colour as drawn on the plane on screen, light or dark. */
+export function onPlane(color: string, dark: boolean): string {
+  return dark ? color : PAPER.color(color);
+}
 
 /** What was drawn, kept so the pointer can trace it. */
 interface Drawn {
@@ -140,6 +149,7 @@ export function Graph2D({ spec, scope, height, onWindowChange, handle }: Props) 
   const drawn = useRef<Drawn[]>([]);
   const home = useRef<Window2D | null>(null);
   const drag = useRef<{ x: number; y: number; win: Window2D } | null>(null);
+  const dark = useDark();
 
   // The code's window, fitted to the canvas.
   const viewKey = JSON.stringify([spec.view.x, spec.view.y]);
@@ -225,8 +235,8 @@ export function Graph2D({ spec, scope, height, onWindowChange, handle }: Props) 
     el.height = Math.round(height * dpr);
     const ctx = el.getContext("2d")!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawn.current = drawPlane(ctx, spec, scope, { ...win, width, height }, DARK);
-  }, [spec, scope, win, width, height]);
+    drawn.current = drawPlane(ctx, spec, scope, { ...win, width, height }, dark ? DARK : LIGHT);
+  }, [spec, scope, win, width, height, dark]);
 
   // Wheel zoom needs a non-passive listener to stop the page scrolling.
   useEffect(() => {
@@ -372,7 +382,7 @@ export function drawPlane(ctx: CanvasRenderingContext2D, spec: GraphSpec, scope:
     ctx.stroke();
     // Tick labels along the axes, or along the edge when an axis is off screen.
     ctx.fillStyle = theme.label;
-    ctx.font = `${theme.font}px 'Geist Variable', 'Geist', system-ui, sans-serif`;
+    ctx.font = `${theme.font}px 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     const labelY = Math.min(height - 14, Math.max(3, ay + 4));
@@ -460,7 +470,7 @@ export function drawPlane(ctx: CanvasRenderingContext2D, spec: GraphSpec, scope:
         ctx.fill();
         if (item.style.label) {
           ctx.fillStyle = theme.pointLabel;
-          ctx.font = `${theme.font + 1}px 'Geist Variable', system-ui, sans-serif`;
+          ctx.font = `${theme.font + 1}px 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif`;
           ctx.textAlign = "left";
           ctx.textBaseline = "bottom";
           ctx.fillText(item.style.label, sx(x) + 7, sy(y) - 4);

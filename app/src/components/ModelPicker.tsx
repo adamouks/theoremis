@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { CHATGPT_USAGE_URL, PROVIDER_LABELS, type ModelRef, type Provider, type ProviderStatus } from "../lib/types";
 import { ArrowUpRight, Check, ChevronDown, OllamaMark, OpenAILogo } from "./Icons";
+import { useMenu } from "./useMenu";
 
 export function ProviderMark({ provider, size = 13 }: { provider: Provider; size?: number }) {
   return provider === "ollama" ? <OllamaMark size={size} /> : <OpenAILogo size={size} />;
@@ -17,34 +17,19 @@ interface Props {
 }
 
 export function ModelPicker({ providers, loading, selected, onSelect, onRefresh, onOpenSettings }: Props) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
+  const { open, setOpen, ref: root } = useMenu();
   const selectedName = selected
     ? providers
         .flatMap((p) => p.models)
         .find((m) => m.provider === selected.provider && m.id === selected.model)?.name ?? selected.model
     : null;
 
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
   return (
     <div className="model-picker" ref={root}>
       <button
         type="button"
         className="model-pill"
-        title="Collaborator model"
+        title={selected ? `${selectedName}, from ${PROVIDER_LABELS[selected.provider]}. Choose another model.` : "Choose the collaborator’s model"}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -52,9 +37,7 @@ export function ModelPicker({ providers, loading, selected, onSelect, onRefresh,
         {selected ? (
           <>
             <ProviderMark provider={selected.provider} />
-            <span className="model-pill__model" title={`${PROVIDER_LABELS[selected.provider]} · ${selected.model}`}>
-              {selectedName}
-            </span>
+            <span className="model-pill__model">{selectedName}</span>
           </>
         ) : (
           <span className="model-pill__model">{loading ? "Connecting…" : "Choose a model"}</span>
@@ -70,7 +53,8 @@ export function ModelPicker({ providers, loading, selected, onSelect, onRefresh,
                 <ProviderMark provider={status.provider} size={12} />
                 <span>{PROVIDER_LABELS[status.provider]}</span>
                 <span className={`model-menu__state${status.available ? " is-on" : ""}`}>
-                  {status.available ? "CONNECTED" : "NOT CONNECTED"}
+                  <span className={`dot${status.available ? " dot--on" : ""}`} />
+                  {status.available ? "Connected" : "Not connected"}
                 </span>
               </div>
               {status.models.map((model) => {
@@ -100,7 +84,8 @@ export function ModelPicker({ providers, loading, selected, onSelect, onRefresh,
                 <div className="model-menu__connect">
                   {status.available ? (
                     <button type="button" className="link-button" onClick={() => void openUrl(CHATGPT_USAGE_URL)}>
-                      Manage usage <ArrowUpRight size={9} />
+                      Manage usage
+                      <ArrowUpRight size={9} />
                     </button>
                   ) : (
                     <button
@@ -122,7 +107,7 @@ export function ModelPicker({ providers, loading, selected, onSelect, onRefresh,
           <div className="menu__divider" />
           <div className="model-menu__foot">
             <button type="button" className="text-button" onClick={onRefresh} disabled={loading}>
-              {loading ? "Checking…" : "Refresh"}
+              {loading ? "Checking…" : "Check again"}
             </button>
             <button
               type="button"

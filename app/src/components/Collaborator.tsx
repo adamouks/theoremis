@@ -5,7 +5,7 @@ import { readAttachment } from "../lib/attachments";
 import { effortLabel } from "../lib/effort";
 import { MODE_LABELS } from "../lib/prompts";
 import { ACCEPTED_FILES } from "../lib/sources";
-import { clockTime, initials, timeAgo } from "../lib/text";
+import { clockTime, timeAgo } from "../lib/text";
 import {
   PROVIDER_LABELS,
   type Attachment,
@@ -25,33 +25,29 @@ import {
 import { splitProposals, type NumberedBlock } from "../lib/doc";
 import { numberEquations } from "../lib/text";
 import { AgentTimeline } from "./ai/AgentTimeline";
-import { AutoLabel, ComposerBeam, Orb, Shimmer, Sparks, Spotlight, ThreadEdges, type Activity, type ClickSparkHandle } from "./ai/effects";
-import { EffortGauge } from "./ai/EffortGauge";
+import { EffortMenu } from "./ai/EffortMenu";
 import { Reasoning } from "./ai/Reasoning";
-import { pendingTool, SeminarView } from "./ai/SeminarView";
+import { SeminarView } from "./ai/SeminarView";
 import { Sources } from "./ai/Sources";
+import { Working } from "./ai/Working";
 import { AutoTextarea } from "./AutoTextarea";
-import { SelectionCorners, type Pin } from "./Block";
-import {
-  ArrowUp,
-  Check,
-  ChevronDown,
-  Close,
-  CollaboratorGlyph,
-  Compare,
-  Copy,
-  ImportFile,
-  PanelRight,
-  PlusLarge,
-  Retry,
-  StatusGlyph,
-  StopSquare,
-} from "./Icons";
+import type { Pin } from "./Block";
+import { Check, ChevronDown, Close, CollaboratorGlyph, Copy, ImportFile, PanelRight, Paperclip, PlusLarge, Retry, StatusGlyph, StopSquare } from "./Icons";
 import { LeanCheckPanel } from "./LeanCheck";
 import { Markdown, MediaContext, type CodeFooter } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
+import { useMenu } from "./useMenu";
 
-const COMPOSER_MODES: Mode[] = ["explore", "gaps", "challenge", "formalize", "literature"];
+/** The ways to ask besides a plain question, offered on the Send button's menu. */
+const COMPOSER_MODES: Mode[] = ["gaps", "challenge", "explore", "formalize", "literature"];
+
+const MODE_NOTES: Partial<Record<Mode, string>> = {
+  gaps: "Check the argument step by step and rate each gap.",
+  challenge: "Look for counterexamples and hidden assumptions.",
+  explore: "Test small cases, look for patterns and related results.",
+  formalize: "Write it in Lean 4 with Mathlib, ready to check.",
+  literature: "Search arXiv and Crossref for the result.",
+};
 
 /** Ways to start a thread, after Prompt Kit's prompt suggestions (MIT, see THIRD_PARTY_NOTICES.md). */
 const SUGGESTIONS = {
@@ -61,18 +57,10 @@ const SUGGESTIONS = {
 };
 
 /** The three ways the collaborator works, as the composer offers them. */
-const WORKS: { work: Work; label: string; title: string }[] = [
-  { work: "manual", label: "Manual", title: "Manual: the collaborator proposes. Nothing changes until you accept it." },
-  {
-    work: "auto",
-    label: "Auto",
-    title: "Auto: the collaborator works on the document itself, editing, checking proofs in Lean and drawing graphs, and you can undo all of it.",
-  },
-  {
-    work: "seminar",
-    label: "Seminar",
-    title: "Seminar: the collaborator convenes up to four members, each with its own objective, who work on the document at the same time. You can undo all of it.",
-  },
+const WORKS: { work: Work; label: string; note: string }[] = [
+  { work: "manual", label: "Manual", note: "Proposes changes. Nothing changes until you accept them." },
+  { work: "auto", label: "Auto", note: "Edits the document, checks proofs in Lean and draws graphs. You can undo all of it." },
+  { work: "seminar", label: "Seminar", note: "Convenes up to four members who work on the document at once. You can undo all of it." },
 ];
 
 export interface CollaboratorActions {
@@ -134,7 +122,7 @@ interface Props extends CollaboratorActions {
 
 export function Collaborator(props: Props) {
   const { doc, thread, context, streamingMessageId, onCollapse, shortcut } = props;
-  const [threadsOpen, setThreadsOpen] = useState(false);
+  const threadMenu = useMenu();
   const [prefill, setPrefill] = useState<{ text: string; nonce: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -155,46 +143,51 @@ export function Collaborator(props: Props) {
     measure(el);
   }, [thread]);
 
+  const closeThreads = threadMenu.setOpen;
   useEffect(() => {
     pinned.current = true;
-    setThreadsOpen(false);
-  }, [thread?.id, doc.id]);
+    closeThreads(false);
+  }, [thread?.id, doc.id, closeThreads]);
 
   const threads = [...doc.threads].sort((a, b) => b.updatedAt - a.updatedAt);
   const last = thread?.messages[thread.messages.length - 1];
-  // The header orb: idle until a reply streams, then thinking, or acting while one of its tools
-  // runs (any member's, in a seminar).
-  const live = streamingMessageId ? thread?.messages.find((m) => m.id === streamingMessageId) : undefined;
-  const acting = !!pendingTool(live?.agent?.steps) || !!live?.seminar?.members.some((m) => pendingTool(m.steps));
-  const activity: Activity = !streamingMessageId ? "idle" : acting ? "acting" : "thinking";
 
   return (
     <aside className="panel">
       <header className="panel-header">
         <div className="panel-title">
-          <Orb activity={activity} />
           <span className="panel-title__name">Collaborator</span>
-          {(thread || threads.length > 0) && <span className="panel-title__sep">/</span>}
-          <div className="menu-anchor panel-title__thread">
+          <div className="menu-anchor panel-title__thread" ref={threadMenu.ref}>
             {(thread || threads.length > 0) && (
-              <button type="button" className="thread-switch" onClick={() => setThreadsOpen((o) => !o)} title="Threads on this document">
-                <span>{thread?.title ?? "New thread"}</span>
+              <button
+                type="button"
+                className="thread-switch"
+                aria-haspopup="menu"
+                aria-expanded={threadMenu.open}
+                disabled={threads.length === 0}
+                onClick={() => threadMenu.setOpen((o) => !o)}
+                title="Conversations about this document"
+              >
+                <span>{thread?.title ?? "New conversation"}</span>
                 {threads.length > 0 && <ChevronDown size={10} />}
               </button>
             )}
-            {threadsOpen && (
-              <div className="menu thread-menu" onMouseLeave={() => setThreadsOpen(false)}>
-                <div className="menu__label">Threads on this document</div>
+            {threadMenu.open && (
+              <div className="menu thread-menu" role="menu">
+                <div className="menu__label">Conversations about this document</div>
                 {threads.map((t) => (
                   <button
                     key={t.id}
                     type="button"
+                    role="menuitemradio"
+                    aria-checked={t.id === thread?.id}
                     className={`menu__item${t.id === thread?.id ? " is-active" : ""}`}
                     onClick={() => {
                       props.onSelectThread(t.id);
-                      setThreadsOpen(false);
+                      threadMenu.setOpen(false);
                     }}
                   >
+                    <span className="menu__check">{t.id === thread?.id && <Check />}</span>
                     <span className="thread-menu__title">{t.title}</span>
                     <span className="menu__hint">{timeAgo(t.updatedAt)}</span>
                   </button>
@@ -212,13 +205,13 @@ export function Collaborator(props: Props) {
             onRefresh={props.onRefreshModels}
             onOpenSettings={props.onOpenSettings}
           />
-          <button type="button" className="icon-button" title="New thread" aria-label="New thread" onClick={props.onNewThread}>
+          <button type="button" className="icon-button" title="New conversation" aria-label="New conversation" onClick={props.onNewThread}>
             <PlusLarge />
           </button>
           <button
             type="button"
             className="icon-button"
-            title={`Hide collaborator  ${shortcut("\\")}`}
+            title={`Hide the collaborator (${shortcut("\\")})`}
             aria-label="Hide collaborator"
             onClick={onCollapse}
           >
@@ -241,7 +234,7 @@ export function Collaborator(props: Props) {
           ) : (
             thread.messages.map((message) =>
               message.role === "user" ? (
-                <UserMessage key={message.id} message={message} displayName={props.displayName} onShowBlock={props.onShowBlock} />
+                <UserMessage key={message.id} message={message} onShowBlock={props.onShowBlock} />
               ) : (
                 <AssistantMessage
                   key={message.id}
@@ -260,7 +253,6 @@ export function Collaborator(props: Props) {
             )
           )}
         </div>
-        <ThreadEdges />
         {behind && (
           <button
             type="button"
@@ -272,7 +264,7 @@ export function Collaborator(props: Props) {
               scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
             }}
           >
-            <ChevronDown size={11} />
+            <ChevronDown size={12} />
           </button>
         )}
       </div>
@@ -322,8 +314,8 @@ function EmptyThread({
   if (!hasModel && providers.length > 0) {
     return (
       <div className="thread-empty">
-        <CollaboratorGlyph size={12} />
-        <p>Connect a model to start. Sign in with ChatGPT to use your plan, or run one locally with Ollama.</p>
+        <h2 className="thread-empty__title">Connect a model to start</h2>
+        <p>Sign in with ChatGPT to use your plan, or run a model on this computer with Ollama.</p>
         <ul className="thread-empty__providers">
           {providers.map((p) => (
             <li key={p.provider}>
@@ -341,15 +333,16 @@ function EmptyThread({
   }
   return (
     <div className="thread-empty">
-      <Orb size={32} />
+      <h2 className="thread-empty__title">
+        {work === "seminar" ? "Put a question to a seminar" : work === "auto" ? "Give the collaborator a task" : "Ask about this document"}
+      </h2>
       <p>
         {work === "seminar"
-          ? "Put a request to a seminar. The collaborator convenes a few members, each with its own objective, who work on the document at once, and you can undo all of it."
+          ? "The collaborator convenes a few members, each with its own objective, who work on the document at once. You can undo all of it."
           : work === "auto"
-            ? "Tell the collaborator what to do. It edits the document, checks proofs in Lean and draws graphs, and you can undo all of it."
-            : "Select a step in your proof to ask about it, find gaps, or challenge it."}
+            ? "It edits the document, checks proofs in Lean and draws graphs. You can undo all of it."
+            : `Select a step in your proof and press ${shortcut("L")} to ask about it, find gaps or challenge it. Nothing changes until you accept it.`}
       </p>
-      <kbd>{shortcut("L")}</kbd>
       {hasModel && (
         <div className="suggestions" aria-label="Suggestions">
           {SUGGESTIONS[work].map((text) => (
@@ -365,32 +358,23 @@ function EmptyThread({
 
 const UserMessage = memo(function UserMessage({
   message,
-  displayName,
   onShowBlock,
 }: {
   message: ThreadMessage;
-  displayName: string;
   onShowBlock: (blockId: string) => void;
 }) {
-  const name = displayName.split(/\s+/)[0] || "You";
   return (
-    <section className="msg msg--user">
-      <div className="msg__head">
-        <span className="avatar avatar--small">{initials(displayName) || "Y"}</span>
-        <span className="msg__author">{name}</span>
-        <span className="msg__time">{clockTime(message.createdAt)}</span>
-      </div>
+    <section className="msg msg--user" aria-label={`You, at ${clockTime(message.createdAt)}`}>
       {message.context && (
         <button
           type="button"
           className="context-card"
-          title="Show in document"
+          title="Show in the document"
           onClick={() => message.context?.blockId && onShowBlock(message.context.blockId)}
         >
-          <SelectionCorners />
           <span className="context-card__head">
-            <span>Selection · {message.context.label}</span>
-            <span className="context-card__mode">{MODE_LABELS[message.mode]}</span>
+            <span>{message.context.label}</span>
+            {message.mode !== "ask" && <span className="context-card__mode">{MODE_LABELS[message.mode]}</span>}
           </span>
           <span className="context-card__body">
             <Markdown text={message.context.text} variant="context" />
@@ -475,14 +459,6 @@ function AssistantMessage({
   actions: CollaboratorActions;
 }) {
   const [copied, setCopied] = useState(false);
-  const section = useRef<HTMLElement>(null);
-  const sparks = useRef<ClickSparkHandle>(null);
-  /** Sparks from the button that took a proposal in. They live on the message, since the card goes at once. */
-  const celebrate = (button: HTMLElement) => {
-    const box = section.current?.getBoundingClientRect();
-    const at = button.getBoundingClientRect();
-    if (box) sparks.current?.spark(at.left + at.width / 2 - box.left, at.top + at.height / 2 - box.top);
-  };
   const agent = message.agent;
   const seminar = message.seminar;
   // Once complete, proposals move out of the prose into their own cards. Auto and Seminar
@@ -519,36 +495,33 @@ function AssistantMessage({
     ) : null;
 
   return (
-    <section ref={section} className={`msg msg--ai${streaming ? " is-streaming" : ""}`}>
-      <Sparks ref={sparks} className="msg__sparks" />
+    <section className={`msg msg--ai${streaming ? " is-streaming" : ""}`}>
       <div className="msg__head">
-        <CollaboratorGlyph />
         <span className="msg__author msg__author--ai">Collaborator</span>
-        <span className="msg__time">
-          {/* An Auto or Seminar reply's badge leaves little room: its effort is in the run's summary
-              instead, and a plain request goes without saying. */}
-          {acted && message.mode === "ask" ? "" : `${MODE_LABELS[message.mode]} · `}
-          {message.effort && !acted ? `${effortLabel(message.effort)} · ` : ""}
-          {clockTime(message.createdAt)}
-        </span>
+        {/* A plain question goes without saying; an Auto or Seminar reply's effort is in its summary. */}
+        {message.mode !== "ask" && <span className="msg__mode">{MODE_LABELS[message.mode]}</span>}
         {agent && (
-          <span className="badge-auto" title="Auto mode: the collaborator worked on the document itself.">
-            {streaming ? <AutoLabel /> : "Auto"}
+          <span className="badge-auto" title="Auto: the collaborator worked on the document itself.">
+            Auto
           </span>
         )}
         {seminar && (
-          <span className="badge-auto" title="Seminar mode: members the collaborator convened worked on the document at the same time.">
-            {streaming ? <AutoLabel>Seminar</AutoLabel> : "Seminar"}
+          <span className="badge-auto" title="Seminar: members the collaborator convened worked on the document at the same time.">
+            Seminar
           </span>
         )}
+        <span className="msg__time" title={message.effort && !acted ? `${effortLabel(message.effort)} effort` : undefined}>
+          {clockTime(message.createdAt)}
+        </span>
         <span className="msg__spacer" />
         {leanProved ? (
           <span className="badge-lean" title="Lean accepted the formal proof in this reply. The prose around it is still model reasoning.">
-            LEAN CHECKED
+            <Check size={11} />
+            Lean checked
           </span>
         ) : (
-          <span className="badge-unverified" title="Model reasoning. Nothing in this response has been checked by Lean or by you.">
-            NOT VERIFIED
+          <span className="badge-unverified" title="Model reasoning. Nothing in this reply has been checked by Lean or by you.">
+            Not verified
           </span>
         )}
       </div>
@@ -594,10 +567,9 @@ function AssistantMessage({
         streaming &&
         !message.reasoning && (
           <div className="thinking">
-            <Orb activity="thinking" />
-            <Shimmer>
+            <Working>
               {message.mode === "gaps" ? "Reviewing" : "Thinking"} with {message.model?.model ?? "the model"}…
-            </Shimmer>
+            </Working>
           </div>
         )
       )}
@@ -609,33 +581,25 @@ function AssistantMessage({
       )}
 
       {message.revision && !streaming && (
-        <RevisionCard message={message} thread={thread} numbered={numbered} pin={pin} actions={actions} onAccepted={celebrate} />
+        <RevisionCard message={message} thread={thread} numbered={numbered} pin={pin} actions={actions} />
       )}
 
       {parts?.addition && !message.insertedBlockId && (
-        <Spotlight className="addition">
+        <div className="revision addition">
           <div className="revision__head">
             <StatusGlyph suggested size={8} />
             <span className="revision__title">Proposed addition</span>
-            <span className="revision__target revision__target--accent">NEW MATERIAL</span>
           </div>
           <div className="addition__body">
-            <Markdown text={parts.addition} variant="ai" />
+            <Markdown text={parts.addition} variant="suggestion" />
           </div>
           <div className="revision__actions">
-            <button
-              type="button"
-              className="button button--primary button--small"
-              onClick={(e) => {
-                celebrate(e.currentTarget);
-                actions.onInsertSuggestion(thread.id, message.id);
-              }}
-            >
+            <button type="button" className="button button--primary button--small" onClick={() => actions.onInsertSuggestion(thread.id, message.id)}>
               Insert as suggestion
             </button>
             <span className="addition__hint">Nothing changes until you accept it in the document.</span>
           </div>
-        </Spotlight>
+        </div>
       )}
 
       {message.insertedBlockId && (
@@ -644,7 +608,7 @@ function AssistantMessage({
             <>
               {insertedPin && inserted.suggestion ? <span className="pin pin--suggestion pin--inline">{insertedPin}</span> : <StatusGlyph status="adopted" size={8} />}
               <span className="status-row__text">
-                {inserted.suggestion ? "Inserted as a suggestion · awaiting your review" : "Adopted into the document"}
+                {inserted.suggestion ? "Inserted as a suggestion, waiting for your review." : "Adopted into the document."}
               </span>
               <button type="button" className="link-button" onClick={() => actions.onShowBlock(inserted.id)}>
                 Show
@@ -652,7 +616,7 @@ function AssistantMessage({
             </>
           ) : (
             <>
-              <span className="status-row__text">Rejected · nothing was added to the document</span>
+              <span className="status-row__text">Rejected. Nothing was added to the document.</span>
               <button type="button" className="link-button" onClick={() => actions.onInsertSuggestion(thread.id, message.id)}>
                 Insert again
               </button>
@@ -700,14 +664,12 @@ function RevisionCard({
   numbered,
   pin,
   actions,
-  onAccepted,
 }: {
   message: ThreadMessage;
   thread: Thread;
   numbered: NumberedBlock[];
   pin?: Pin;
   actions: CollaboratorActions;
-  onAccepted: (button: HTMLElement) => void;
 }) {
   const [compare, setCompare] = useState(true);
   const revision = message.revision!;
@@ -721,7 +683,7 @@ function RevisionCard({
       <div className="status-row">
         <span className={`dot${revision.state === "accepted" ? " dot--on" : ""}`} />
         <span className="status-row__text">
-          {revision.state === "accepted" ? `Accepted · ${label} now reads as proposed` : `Rejected · ${label} left as written`}
+          {revision.state === "accepted" ? `Accepted. ${label} now reads as proposed.` : `Rejected. ${label} is left as written.`}
         </span>
         <button type="button" className="link-button" onClick={() => actions.onUndoRevision(thread.id, message.id)}>
           Undo
@@ -731,7 +693,7 @@ function RevisionCard({
   }
 
   return (
-    <Spotlight className="revision">
+    <div className="revision">
       <div className="revision__head">
         {pin ? <span className="pin pin--finding pin--inline">{pin.n}</span> : null}
         <span className="revision__title">Proposed revision</span>
@@ -741,14 +703,14 @@ function RevisionCard({
         <div className="diff">
           {compare && (
             <div className="diff__row diff__row--original">
-              <span className="diff__label">ORIGINAL</span>
+              <span className="diff__label">Current</span>
               <div className="diff__body">
                 <Markdown text={target.text} variant="diff" normalized />
               </div>
             </div>
           )}
           <div className="diff__row diff__row--proposed">
-            <span className="diff__label">PROPOSED</span>
+            <span className="diff__label">Proposed</span>
             <div className="diff__body">
               <Markdown text={proposed} variant="diff" normalized />
             </div>
@@ -759,14 +721,7 @@ function RevisionCard({
       )}
       {target && (
         <div className="revision__actions">
-          <button
-            type="button"
-            className="button button--primary button--small"
-            onClick={(e) => {
-              onAccepted(e.currentTarget);
-              actions.onAcceptRevision(thread.id, message.id);
-            }}
-          >
+          <button type="button" className="button button--primary button--small" onClick={() => actions.onAcceptRevision(thread.id, message.id)}>
             Accept
           </button>
           <button type="button" className="text-button" onClick={() => actions.onEditRevision(thread.id, message.id)}>
@@ -776,18 +731,12 @@ function RevisionCard({
             Reject
           </button>
           <span className="msg__spacer" />
-          <button
-            type="button"
-            className={`toggle-button${compare ? " is-on" : ""}`}
-            title={compare ? "Hide original" : "Show original"}
-            onClick={() => setCompare((c) => !c)}
-          >
-            <Compare />
-            Compare
+          <button type="button" className="text-button" aria-pressed={compare} onClick={() => setCompare((c) => !c)}>
+            {compare ? "Hide current" : "Show current"}
           </button>
         </div>
       )}
-    </Spotlight>
+    </div>
   );
 }
 
@@ -844,11 +793,12 @@ function Composer({
 }) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
-  const [picking, setPicking] = useState(false);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const nextId = useRef(0);
+  const addMenu = useMenu();
+  const sendMenu = useMenu();
 
   useEffect(() => {
     if (focusKey > 0) input.current?.focus();
@@ -899,10 +849,12 @@ function Composer({
   const reading = files.some((f) => !f.attachment && !f.error);
   const ready = files.flatMap((f) => (f.attachment ? [f.attachment] : []));
   const blocked = !hasModel || streaming || busyElsewhere || reading;
+  /** Something to ask about: a question, a step of the document or a file. */
+  const subject = !!text.trim() || !!context || ready.length > 0;
   const send = (mode: Mode) => {
     if (blocked) return;
     if (mode === "ask" && !text.trim() && !ready.length) return;
-    if (mode !== "ask" && !text.trim() && !context && !ready.length) return;
+    if (mode !== "ask" && !subject) return;
     onSend(mode, text, ready);
     setText("");
     setFiles([]);
@@ -915,10 +867,18 @@ function Composer({
 
   return (
     <div className="composer-wrap">
-      <div className={`composer${focused ? " is-focused" : ""}${acts && streaming ? " is-working" : ""}`}>
-        {acts && streaming && <ComposerBeam />}
-        {files.length > 0 && (
-          <div className="composer__files">
+      <div className={`composer${focused ? " is-focused" : ""}`}>
+        {(context || files.length > 0) && (
+          <div className="composer__attached">
+            {context && (
+              <span className="chip chip--context" title={`Asking about ${context.label}`}>
+                <StatusGlyph size={7} status={numbered.find((n) => n.block.id === context.blockId)?.block.status} />
+                <span className="chip__label">{context.label}</span>
+                <button type="button" aria-label={`Stop asking about ${context.label}`} title="Remove" onClick={() => onSetContext(null)}>
+                  <Close size={9} />
+                </button>
+              </span>
+            )}
             {files.map((f) => (
               <span key={f.id} className={`file-chip${f.error ? " is-failed" : ""}${!f.attachment && !f.error ? " is-reading" : ""}`} title={f.error ?? f.name}>
                 {f.attachment?.images[0] ? <img src={assetUrl(docId, f.attachment.images[0])} alt="" /> : <ImportFile size={12} />}
@@ -926,7 +886,7 @@ function Composer({
                 <span className="file-chip__meta">
                   {f.error ? "Couldn’t read" : !f.attachment ? "Reading…" : f.attachment.kind === "pdf" ? `${f.attachment.pages} pp.` : f.attachment.kind === "image" ? "Image" : "Text"}
                 </span>
-                <button type="button" aria-label={`Remove ${f.name}`} onClick={() => remove(f)}>
+                <button type="button" aria-label={`Remove ${f.name}`} title="Remove" onClick={() => remove(f)}>
                   <Close size={9} />
                 </button>
               </span>
@@ -939,90 +899,24 @@ function Composer({
           </p>
         )}
         {unseen && <p className="composer__warning">This model can’t see images, so only the text Theoremis reads from these files is sent. Choose a vision model to show it the pictures.</p>}
-        <div className="composer__chips">
-          {context && (
-            <span className="chip chip--context">
-              Selection · {context.label}
-              <button type="button" aria-label="Remove selection" onClick={() => onSetContext(null)}>
-                <Close size={9} />
-              </button>
-            </span>
-          )}
-          <div className="menu-anchor">
-            <button type="button" className="chip chip--add" onClick={() => setPicking((p) => !p)}>
-              + Context
-            </button>
-            {picking && (
-              <div className="menu menu--up context-menu" onMouseLeave={() => setPicking(false)}>
-                <div className="menu__label">Ask about</div>
-                {choices.length === 0 && <p className="model-menu__note">Write something in the document first.</p>}
-                {choices.map((n) => (
-                  <button
-                    key={n.block.id}
-                    type="button"
-                    className="menu__item"
-                    onClick={() => {
-                      onSetContext({ label: n.label, text: n.text, blockId: n.block.id });
-                      setPicking(false);
-                      input.current?.focus();
-                    }}
-                  >
-                    <StatusGlyph status={n.block.status} size={7} />
-                    <span className="context-menu__label">{n.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          <button type="button" className="chip chip--add" title="Attach images, PDFs or files" onClick={() => fileInput.current?.click()}>
-            + File
-          </button>
-          {/* Together, so that when the row is too narrow they move to the next line as one. */}
-          <div className="composer__controls">
-            <EffortGauge efforts={efforts} value={effort} onChange={onSetEffort} />
-            <div className="mode-switch" role="radiogroup" aria-label="How the collaborator works">
-              {WORKS.map((w) => (
-                <button
-                  key={w.work}
-                  type="button"
-                  role="radio"
-                  aria-checked={work === w.work}
-                  className={work === w.work ? "is-on" : undefined}
-                  title={w.title}
-                  onClick={() => onSetWork(w.work)}
-                >
-                  {work === w.work && w.work !== "manual" ? <AutoLabel>{w.label}</AutoLabel> : w.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <input
-            ref={fileInput}
-            type="file"
-            multiple
-            hidden
-            accept={ACCEPTED_FILES}
-            onChange={(e) => {
-              attach([...(e.target.files ?? [])]);
-              e.target.value = "";
-            }}
-          />
-        </div>
         <AutoTextarea
           ref={input}
           className="composer__input"
           value={text}
           maxHeight={180}
+          aria-label="Message the collaborator"
           placeholder={
             !hasModel
-              ? "Connect a model in Settings to ask…"
+              ? "Connect a model in Settings to start"
               : busyElsewhere
                 ? "Waiting for another reply to finish…"
                 : acts && work === "seminar"
                   ? "Ask the seminar to prove, review or formalize…"
                   : acts
                     ? "Ask it to prove, fix, formalize or graph…"
-                    : "Ask a follow-up, or challenge a step…"
+                    : context
+                      ? `Ask about ${context.label}…`
+                      : "Ask a question or challenge a step…"
           }
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -1036,39 +930,175 @@ function Composer({
           }}
         />
         <div className="composer__bar">
-          <div className="composer__modes">
-            {COMPOSER_MODES.map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                className="chip-button"
-                disabled={blocked || (!text.trim() && !context && !ready.length)}
-                title={context || text.trim() ? undefined : "Select a step or type a question first"}
-                onClick={() => send(mode)}
-              >
-                {MODE_LABELS[mode]}
-              </button>
-            ))}
-          </div>
-          {streaming ? (
-            <button type="button" className="send send--stop" title="Stop" aria-label="Stop" onClick={onStop}>
-              <StopSquare />
-            </button>
-          ) : (
+          <div className="menu-anchor" ref={addMenu.ref}>
             <button
               type="button"
-              className="send"
-              title={`Send  ${shortcut("↵")}`}
-              aria-label="Send"
-              disabled={blocked || (!text.trim() && !ready.length)}
-              onClick={() => send("ask")}
+              className={`icon-button composer__add${addMenu.open ? " is-open" : ""}`}
+              aria-haspopup="menu"
+              aria-expanded={addMenu.open}
+              aria-label="Add files or a step of the document"
+              title="Add files or a step of the document"
+              onClick={() => addMenu.setOpen((o) => !o)}
             >
-              <ArrowUp />
+              <PlusLarge />
             </button>
+            {addMenu.open && (
+              <div className="menu menu--up composer-menu context-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu__item"
+                  onClick={() => {
+                    addMenu.setOpen(false);
+                    fileInput.current?.click();
+                  }}
+                >
+                  <Paperclip />
+                  <span>Attach images, PDFs or files…</span>
+                </button>
+                <div className="menu__divider" />
+                <div className="menu__label">Ask about</div>
+                {choices.length === 0 && <p className="menu__empty">Write something in the document first.</p>}
+                <div className="context-menu__list">
+                  {choices.map((n) => (
+                    <button
+                      key={n.block.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={context?.blockId === n.block.id}
+                      className={`menu__item${context?.blockId === n.block.id ? " is-active" : ""}`}
+                      onClick={() => {
+                        onSetContext({ label: n.label, text: n.text, blockId: n.block.id });
+                        addMenu.setOpen(false);
+                        input.current?.focus();
+                      }}
+                    >
+                      <StatusGlyph status={n.block.status} size={7} />
+                      <span className="context-menu__label">{n.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <WorkMenu work={work} onChange={onSetWork} />
+          <EffortMenu efforts={efforts} value={effort} onChange={onSetEffort} />
+          <span className="composer__spacer" />
+          {streaming ? (
+            <button type="button" className="button button--small composer__stop" onClick={onStop}>
+              <StopSquare />
+              Stop
+            </button>
+          ) : (
+            <div className="split-button menu-anchor" ref={sendMenu.ref}>
+              <button
+                type="button"
+                className="button button--primary button--small split-button__main"
+                title={`Send (${shortcut("↵")})`}
+                disabled={blocked || (!text.trim() && !ready.length)}
+                onClick={() => send("ask")}
+              >
+                Send
+              </button>
+              <button
+                type="button"
+                className="button button--primary button--small split-button__more"
+                aria-haspopup="menu"
+                aria-expanded={sendMenu.open}
+                aria-label="More ways to ask"
+                title="More ways to ask"
+                disabled={!hasModel || busyElsewhere || reading || !subject}
+                onClick={() => sendMenu.setOpen((o) => !o)}
+              >
+                <ChevronDown size={10} />
+              </button>
+              {sendMenu.open && (
+                <div className="menu menu--up menu--right composer-menu" role="menu">
+                  <div className="menu__label">Ask it to</div>
+                  {COMPOSER_MODES.map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="menuitem"
+                      className="menu__item menu__item--described"
+                      onClick={() => {
+                        sendMenu.setOpen(false);
+                        send(mode);
+                      }}
+                    >
+                      <span className="menu__text">
+                        <span className="menu__name">{MODE_LABELS[mode]}</span>
+                        <span className="menu__note">{MODE_NOTES[mode]}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            accept={ACCEPTED_FILES}
+            onChange={(e) => {
+              attach([...(e.target.files ?? [])]);
+              e.target.value = "";
+            }}
+          />
         </div>
       </div>
-      <p className="composer__note">Collaborator output is model reasoning, not a checked proof.</p>
+      <p className="composer__note">Replies are model reasoning, not checked proofs.</p>
+    </div>
+  );
+}
+
+/** Manual, Auto or Seminar, chosen in the composer. */
+function WorkMenu({ work, onChange }: { work: Work; onChange: (work: Work) => void }) {
+  const { open, setOpen, ref } = useMenu();
+  const current = WORKS.find((w) => w.work === work) ?? WORKS[0];
+  return (
+    <div className="menu-anchor" ref={ref}>
+      <button
+        type="button"
+        className={`composer-select${open ? " is-open" : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`How the collaborator works: ${current.label}`}
+        title={`${current.label}: ${current.note}`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span>{current.label}</span>
+        <ChevronDown size={10} />
+      </button>
+      {open && (
+        <div className="menu menu--up composer-menu" role="menu">
+          <div className="menu__label">How the collaborator works</div>
+          {WORKS.map((w) => {
+            const active = w.work === work;
+            return (
+              <button
+                key={w.work}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                className={`menu__item menu__item--described${active ? " is-active" : ""}`}
+                onClick={() => {
+                  onChange(w.work);
+                  setOpen(false);
+                }}
+              >
+                <span className="menu__check">{active && <Check />}</span>
+                <span className="menu__text">
+                  <span className="menu__name">{w.label}</span>
+                  <span className="menu__note">{w.note}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -1086,7 +1116,7 @@ export function CollaboratorRail({
   return (
     <aside className="panel-rail">
       <div className="panel-rail__top">
-        <button type="button" className="icon-button" title={`Show collaborator  ${shortcut("\\")}`} aria-label="Show collaborator" onClick={onExpand}>
+        <button type="button" className="icon-button" title={`Show the collaborator (${shortcut("\\")})`} aria-label="Show collaborator" onClick={onExpand}>
           <PanelRight />
         </button>
       </div>

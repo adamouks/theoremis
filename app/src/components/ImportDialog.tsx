@@ -24,10 +24,10 @@ interface Props {
 function describe(source: ImportSource): string {
   const body = source.body;
   if (body.type === "pages") {
-    if (body.kind === "pdf") return `PDF · ${body.pages} ${body.pages === 1 ? "page" : "pages"}`;
+    if (body.kind === "pdf") return `PDF, ${body.pages} ${body.pages === 1 ? "page" : "pages"}`;
     return body.pages === 1 ? "Image" : `${body.pages} images, in name order`;
   }
-  const figures = source.attachments.size ? ` · ${source.attachments.size} ${source.attachments.size === 1 ? "image" : "images"}` : "";
+  const figures = source.attachments.size ? `, ${source.attachments.size} ${source.attachments.size === 1 ? "image" : "images"}` : "";
   if (body.type === "text") return `${body.kind === "latex" ? "LaTeX source" : body.kind === "markdown" ? "Markdown" : "Text"}${figures}`;
   return `${body.converted.blocks.length} ${body.converted.blocks.length === 1 ? "block" : "blocks"}${figures}`;
 }
@@ -157,7 +157,7 @@ export function ImportDialog({
 
           {openDocument && !multiple && (
             <section className="settings-section">
-              <h3>Into</h3>
+              <h3>Import into</h3>
               <div className="segmented import-segmented" role="radiogroup" aria-label="Destination">
                 <button type="button" role="radio" aria-checked={target === "new"} className={target === "new" ? "is-active" : ""} onClick={() => setTarget("new")}>
                   A new document
@@ -171,7 +171,7 @@ export function ImportDialog({
 
           {transcribable && (
             <section className="settings-section">
-              <h3>How</h3>
+              <h3>How to read it</h3>
               <label className={`import-choice${useModel ? " is-active" : ""}`}>
                 <input type="radio" name="how" checked={useModel} onChange={() => setUseModel(true)} />
                 <span className="import-choice__body">
@@ -257,7 +257,7 @@ export function ImportDialog({
           <button type="button" className="text-button" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="button button--cream" disabled={!sources?.length || (useModel && transcribable && !hasModel)}>
+          <button type="submit" className="button button--primary" disabled={!sources?.length || (useModel && transcribable && !hasModel)}>
             {action}
           </button>
         </footer>

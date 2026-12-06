@@ -7,7 +7,7 @@ import type { Block, Doc, Mode, Status } from "../lib/types";
 import type { ChangeKind, SaveState } from "../lib/useWorkspace";
 import { AutoTextarea } from "./AutoTextarea";
 import { BlockView, type MarginNote, type Pin } from "./Block";
-import { ExitFocus, Focus, GraphIcon, More } from "./Icons";
+import { ExitFocus, Focus, GraphIcon, More, Plus } from "./Icons";
 import { Markdown } from "./Markdown";
 
 interface Props {
@@ -232,14 +232,10 @@ export function DocumentView({
   };
 
   const origin = doc.origin;
-  const meta = [
-    displayName,
-    origin ? `${origin.model ? "Transcribed" : "Imported"} from ${origin.names.length > 1 ? `${origin.names.length} files` : origin.names[0]}` : null,
-    doc.revision > 0 ? `Revision ${doc.revision}` : "New",
-    `Edited ${timeAgo(doc.updatedAt)}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const edited = `${doc.revision > 0 ? `Revision ${doc.revision}, edited` : "Edited"} ${timeAgo(doc.updatedAt)}`;
+  const source = origin
+    ? `${origin.model ? "Transcribed" : "Imported"} from ${origin.names.length > 1 ? `${origin.names.length} files` : origin.names[0]}`
+    : null;
 
   return (
     <main className={`document${focus ? " document--focus" : ""}`}>
@@ -265,16 +261,14 @@ export function DocumentView({
             </button>
           </div>
           {focus ? (
-            <button type="button" className="header-button header-button--active" onClick={onToggleFocus}>
+            <button type="button" className="header-button header-button--active" onClick={onToggleFocus} title="Show the sidebar and the collaborator again (Esc)">
               <ExitFocus />
               <span>Exit focus</span>
-              <kbd>esc</kbd>
             </button>
           ) : (
-            <button type="button" className="header-button" onClick={onToggleFocus} title="Distraction-free writing">
+            <button type="button" className="header-button" onClick={onToggleFocus} title={`Hide everything but the page (${shortcut(".")})`}>
               <Focus />
               <span>Focus</span>
-              <kbd>{shortcut(".")}</kbd>
             </button>
           )}
           <div className="menu-anchor">
@@ -282,6 +276,9 @@ export function DocumentView({
               type="button"
               className="icon-button"
               aria-label="More"
+              title="Export, print, history and more"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
               onClick={() => {
                 setMenuOpen((o) => !o);
                 setConfirmDelete(false);
@@ -299,7 +296,6 @@ export function DocumentView({
                     setMenuOpen(false);
                   }}
                 >
-                  <span className="menu__spacer" />
                   Copy as Markdown + LaTeX
                 </button>
                 <button
@@ -310,7 +306,6 @@ export function DocumentView({
                     onEditNotation();
                   }}
                 >
-                  <span className="menu__spacer" />
                   Macros and references…
                 </button>
                 <button
@@ -321,7 +316,6 @@ export function DocumentView({
                     onShowHistory();
                   }}
                 >
-                  <span className="menu__spacer" />
                   Version history…
                 </button>
                 <button
@@ -332,7 +326,6 @@ export function DocumentView({
                     onShare();
                   }}
                 >
-                  <span className="menu__spacer" />
                   Share a copy as a file…
                 </button>
                 <div className="menu__divider" />
@@ -344,7 +337,6 @@ export function DocumentView({
                     onExport();
                   }}
                 >
-                  <span className="menu__spacer" />
                   Export as LaTeX…
                   <span className="menu__hint">{shortcut("⇧E")}</span>
                 </button>
@@ -356,7 +348,6 @@ export function DocumentView({
                     onPrint();
                   }}
                 >
-                  <span className="menu__spacer" />
                   Print or save as PDF…
                   <span className="menu__hint">{shortcut("P")}</span>
                 </button>
@@ -370,7 +361,6 @@ export function DocumentView({
                     onDelete();
                   }}
                 >
-                  <span className="menu__spacer" />
                   {confirmDelete ? "Click again to delete" : "Delete document"}
                 </button>
               </div>
@@ -386,7 +376,6 @@ export function DocumentView({
           <div className="doc-row">
             <div />
             <div className="doc-head">
-              <div className="doc-meta">{meta}</div>
               <input
                 ref={titleRef}
                 className="doc-title"
@@ -401,6 +390,11 @@ export function DocumentView({
                   }
                 }}
               />
+              {displayName && <p className="doc-author">{displayName}</p>}
+              <p className="doc-meta">
+                {edited}
+                {source && <span className="doc-meta__source">{source}</span>}
+              </p>
               {texMode || editingLede ? (
                 <AutoTextarea
                   className="doc-lede doc-lede--source"
@@ -421,7 +415,7 @@ export function DocumentView({
                   className={`doc-lede${doc.lede.trim() ? "" : " doc-lede--empty"}`}
                   onClick={() => window.getSelection()?.isCollapsed && setEditingLede(true)}
                 >
-                  {doc.lede.trim() ? <Markdown text={doc.lede} variant="doc" /> : "Add a summary…"}
+                  {doc.lede.trim() ? <Markdown text={doc.lede} variant="doc" /> : "Add a summary"}
                 </div>
               )}
             </div>
@@ -479,7 +473,8 @@ export function DocumentView({
             <div />
             <div className="add-block-row">
               <button type="button" className="add-block" onClick={() => onAddAfter(null)}>
-                + Add a paragraph
+                <Plus size={13} />
+                Add a paragraph
                 <span>
                   or press <kbd>{shortcut("↵")}</kbd> while writing
                 </span>
@@ -499,10 +494,8 @@ export function DocumentView({
 
           {toolbar && (
             <div className="selection-toolbar" style={{ left: toolbar.x, top: toolbar.y }} onMouseDown={(e) => e.preventDefault()}>
-              <button type="button" className="selection-toolbar__ask" onClick={() => ask("ask")}>
-                <span className="collab-glyph collab-glyph--small" />
+              <button type="button" className="selection-toolbar__ask" onClick={() => ask("ask")} title={`Ask the collaborator about this (${shortcut("L")})`}>
                 Ask
-                <kbd>{shortcut("L")}</kbd>
               </button>
               <span className="selection-toolbar__sep" />
               {TOOLBAR_MODES.map((mode) => (
@@ -516,10 +509,8 @@ export function DocumentView({
       </div>
 
       {focus && (
-        <div className="focus-pill">
-          Focus mode<span className="focus-pill__sep">·</span>
-          <span>Collaborator and navigation hidden</span>
-          <kbd>esc</kbd>
+        <div className="focus-pill" role="status">
+          Focus mode. Press <kbd>Esc</kbd> to show the sidebar and the collaborator.
         </div>
       )}
     </main>

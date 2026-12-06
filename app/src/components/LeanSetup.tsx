@@ -26,8 +26,8 @@ export function LeanSetup({ lean }: { lean: LeanApi }) {
         </div>
       ) : (
         <div className="account__actions">
-          <button type="button" className={`button button--small ${ready ? "button--ghost" : "button--cream"}`} onClick={() => void lean.setUp()}>
-            {ready ? "Run setup again" : status?.installed ? "Download Mathlib" : "Set up Lean & Mathlib"}
+          <button type="button" className={`button button--small${ready ? "" : " button--primary"}`} onClick={() => void lean.setUp()}>
+            {ready ? "Run setup again" : status?.installed ? "Download Mathlib" : "Set up Lean and Mathlib"}
           </button>
           {ready && status && <span className="account__hint">{status.projectPath}</span>}
         </div>

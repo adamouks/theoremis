@@ -1,6 +1,6 @@
 // A Seminar reply: who the chair convened, each member's objective in its own words, what it is
-// doing now and what it reported, then the chair's summary. Each member has its own orb, tinted,
-// which moves as the collaborator's does: idle, thinking, or acting while one of its tools runs.
+// doing now and what it reported, then the chair's summary. Each member keeps its own colour, so
+// its steps and report can be told apart from the others'.
 
 import { useState } from "react";
 import { effortLabel } from "../../lib/effort";
@@ -8,24 +8,15 @@ import type { AgentStep, Doc, SeminarMember, SeminarRun } from "../../lib/types"
 import { ChevronDown, Retry } from "../Icons";
 import { Markdown, type CodeFooter } from "../Markdown";
 import { elapsed, StepRow, WORKING } from "./AgentTimeline";
-import { MEMBER_TINTS, Orb, Shimmer, type Activity } from "./effects";
+import { Working } from "./Working";
 
-/** A member's orb: idle unless it is working, and acting while one of its tools runs. */
-export function memberActivity(member: SeminarMember): Activity {
-  if (member.status !== "working") return "idle";
-  return pendingTool(member.steps) ? "acting" : "thinking";
-}
+/** How many colours members are told apart by (`--member-1` … in styles.css), in the order the chair convened them. */
+const MEMBER_COLOURS = 4;
 
 /** The tool a run is waiting on, if any. */
 export function pendingTool(steps: AgentStep[] | undefined) {
   const last = steps?.[steps.length - 1];
   return last?.kind === "tool" && last.pending ? last : undefined;
-}
-
-/** `#rrggbb` at `a` opacity, for the card's wash and line in the member's tint. */
-function alpha(hex: string, a: number) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
 
 const STATUS: Record<SeminarMember["status"], string> = {
@@ -68,21 +59,19 @@ export function SeminarView({
     <div className="agent seminar">
       {run.status === "convening" && streaming && (
         <div className="agent-working">
-          <Orb activity="thinking" />
-          <Shimmer>Convening a seminar with {model ?? "the model"}…</Shimmer>
+          <Working>Convening a seminar with {model ?? "the model"}…</Working>
         </div>
       )}
       {members > 0 && (
         <ol className="seminar-members" aria-label="The seminar">
           {run.members.map((member, i) => (
-            <MemberCard key={member.id} member={member} tint={MEMBER_TINTS[i % MEMBER_TINTS.length]} doc={doc} onShowBlock={onShowBlock} />
+            <MemberCard key={member.id} member={member} tint={`var(--member-${(i % MEMBER_COLOURS) + 1})`} doc={doc} onShowBlock={onShowBlock} />
           ))}
         </ol>
       )}
       {run.status === "summing" && streaming && !summary && (
         <div className="agent-working">
-          <Orb activity="thinking" />
-          <Shimmer>Summing up the seminar…</Shimmer>
+          <Working>Summing up the seminar…</Working>
         </div>
       )}
       {summary && (
@@ -108,10 +97,14 @@ export function SeminarView({
           )}
           {run.finishedAt && (
             <span className="agent-summary__meta">
-              Worked for {elapsed(run.finishedAt - startedAt)}
-              {members > 0 && ` · ${members} ${members === 1 ? "member" : "members"}`}
-              {steps > 0 && ` · ${steps} ${steps === 1 ? "step" : "steps"}`}
-              {effort && ` · ${effortLabel(effort)}`}
+              {[
+                `Worked for ${elapsed(run.finishedAt - startedAt)}`,
+                members > 0 && `${members} ${members === 1 ? "member" : "members"}`,
+                steps > 0 && `${steps} ${steps === 1 ? "step" : "steps"}`,
+                effort && `${effortLabel(effort).toLowerCase()} effort`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </span>
           )}
         </div>
@@ -130,23 +123,21 @@ function MemberCard({ member, tint, doc, onShowBlock }: { member: SeminarMember;
   const ran = member.startedAt && member.finishedAt ? elapsed(member.finishedAt - member.startedAt) : undefined;
 
   return (
-    <li className={`seminar-member is-${member.status}`} style={{ ["--tint" as string]: tint, ["--tint-wash" as string]: alpha(tint, 0.045), ["--tint-line" as string]: alpha(tint, 0.16), ["--tint-glow" as string]: alpha(tint, 0.34) }}>
-      <div className="seminar-member__orb">
-        <Orb size={32} tint={tint} activity={memberActivity(member)} />
-      </div>
+    <li className={`seminar-member is-${member.status}`} style={{ ["--tint" as string]: tint }}>
+      <span className="seminar-member__mark" aria-hidden="true" />
       <div className="seminar-member__main">
         <div className="seminar-member__head">
           <span className="seminar-member__role">{member.role}</span>
           <span className="seminar-member__status">
-            {STATUS[member.status]}
-            {member.changed > 0 && ` · ${member.changed} ${member.changed === 1 ? "change" : "changes"}`}
-            {ran && ` · ${ran}`}
+            {[STATUS[member.status], member.changed > 0 && `${member.changed} ${member.changed === 1 ? "change" : "changes"}`, ran]
+              .filter(Boolean)
+              .join(", ")}
           </span>
         </div>
         <p className="seminar-member__objective">{member.objective}</p>
         {working && (
           <div className="seminar-member__now" aria-live="polite">
-            <Shimmer>{pending ? `${WORKING[pending.name] ?? "Working"}…` : last?.kind === "text" ? "Writing to the chair…" : "Thinking…"}</Shimmer>
+            <Working>{pending ? `${WORKING[pending.name] ?? "Working"}…` : last?.kind === "text" ? "Writing to the chair…" : "Thinking…"}</Working>
           </div>
         )}
         {member.report && done && (
@@ -158,12 +149,11 @@ function MemberCard({ member, tint, doc, onShowBlock }: { member: SeminarMember;
         {tools.length > 0 && (
           <>
             <button type="button" className="agent-step__more seminar-member__more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-              {open ? "Hide work" : "Show work"} · {tools.length} {tools.length === 1 ? "step" : "steps"}
+              {open ? "Hide work" : `Show work (${tools.length} ${tools.length === 1 ? "step" : "steps"})`}
               <ChevronDown size={9} />
             </button>
             <div className={`agent-step__detail${open ? " is-open" : ""}`} aria-hidden={!open}>
               <div>
-                {/* Only while open, so a hidden rail's orbs don't keep drawing. */}
                 {open && (
                   <ol className="agent-steps seminar-member__steps">
                     {tools.map((step, at) => (

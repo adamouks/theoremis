@@ -139,7 +139,7 @@ export function NotationDialog({
                       }
                     }}
                   />
-                  <button type="button" className="button button--ghost button--small" disabled={!lookup.trim() || looking} onClick={() => void add()}>
+                  <button type="button" className="button button--small" disabled={!lookup.trim() || looking} onClick={() => void add()}>
                     {looking ? "Looking up…" : "Add"}
                   </button>
                   <button type="button" className="text-button" onClick={() => bibFile.current?.click()}>
@@ -212,7 +212,7 @@ export function NotationDialog({
           <button type="button" className="text-button" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="button button--cream" disabled={!changed}>
+          <button type="submit" className="button button--primary" disabled={!changed}>
             Save
           </button>
         </footer>

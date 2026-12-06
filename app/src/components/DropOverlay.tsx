@@ -58,11 +58,11 @@ export function DropOverlay({ documentTitle, canAsk, canInsert, onDrop, onCancel
       }}
     >
       <div className="drop-overlay__zones">
-        {canInsert && zone("insert", "Put in this paragraph", "Images go where the cursor is, kept with the document")}
-        {zone("new", "Import as a new document", "Papers, photos of notes, LaTeX, Markdown, Word, notebooks")}
+        {canInsert && zone("insert", "Insert into this paragraph", "Images go where the cursor is.")}
+        {zone("new", "Import as a new document", "Papers, photos of notes, LaTeX, Markdown, Word or notebooks.")}
         {documentTitle !== null &&
-          zone("append", `Add to “${documentTitle || "Untitled"}”`, "Transcribed onto the end of this document")}
-        {canAsk && zone("ask", "Ask the collaborator", "Attached to your next question, pictures and all")}
+          zone("append", `Add to “${documentTitle || "Untitled"}”`, "Transcribed onto the end of this document.")}
+        {canAsk && zone("ask", "Ask the collaborator about it", "Attached to your next question.")}
       </div>
     </div>
   );

@@ -69,7 +69,7 @@ export function HistoryDialog({ doc, onRestore, onClose }: { doc: Doc; onRestore
                   <span className="history__when">{when(v.at)}</span>
                   {v.label && <span className="history__label">{v.label}</span>}
                   <span className="history__meta">
-                    {timeAgo(v.at)} · {v.blocks} {v.blocks === 1 ? "block" : "blocks"} · {v.words.toLocaleString()} {v.words === 1 ? "word" : "words"}
+                    {timeAgo(v.at)}, {v.words.toLocaleString()} {v.words === 1 ? "word" : "words"}
                   </span>
                 </button>
               </li>
@@ -101,13 +101,13 @@ export function HistoryDialog({ doc, onRestore, onClose }: { doc: Doc; onRestore
           </p>
         )}
         <footer className="dialog__foot history__foot">
-          <span className="history__note">{same ? "This version is the same as the document now." : "Bringing a version back keeps the document as it is now as a version too. Threads stay as they are."}</span>
+          <span className="history__note">{same ? "This version is the same as the document now." : "Restoring keeps the current document as a version too. Conversations with the collaborator stay as they are."}</span>
           <button type="button" className="text-button" onClick={onClose}>
             Close
           </button>
           <button
             type="button"
-            className="button button--cream"
+            className="button button--primary"
             disabled={!preview || !version || same || restoring}
             onClick={async () => {
               if (!preview || !version) return;

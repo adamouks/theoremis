@@ -156,10 +156,10 @@ export const BlockView = memo(function BlockView({
         {suggested ? (
           <div className="gutter-status gutter-status--suggested" title="Suggested by the collaborator. Not checked by you or by Lean.">
             <span className="gutter-status__label">
-              <StatusGlyph suggested size={7} />
-              SUGGESTED
+              <StatusGlyph suggested size={8} />
+              Suggested
             </span>
-            <span className="gutter-status__note">not verified</span>
+            <span className="gutter-status__note">not checked</span>
           </div>
         ) : (
           <button
@@ -171,8 +171,8 @@ export const BlockView = memo(function BlockView({
             {block.status ? (
               <>
                 <span className="gutter-status__label">
-                  <StatusGlyph status={block.status} size={7} />
-                  {STATUS_INFO[block.status].label}
+                  <StatusGlyph status={block.status} size={8} />
+                  {STATUS_INFO[block.status].name}
                 </span>
                 {block.note && (
                   <span className="gutter-status__note">
@@ -182,15 +182,15 @@ export const BlockView = memo(function BlockView({
               </>
             ) : (
               <span className="gutter-status__label">
-                <StatusGlyph size={7} />
-                STATUS
+                <span className="status-glyph status-glyph--none" />
+                Status
               </span>
             )}
           </button>
         )}
         {block.byAgent && !suggested && (
           <span className="gutter-auto" title="Written or changed by the collaborator in Auto mode. It becomes yours when you edit it, and Undo on the reply takes it back.">
-            AUTO
+            Auto
           </span>
         )}
         {block.page && onShowPage && (
@@ -212,7 +212,6 @@ export const BlockView = memo(function BlockView({
       </div>
 
       <div className="block__body">
-        {selected && <SelectionCorners />}
         {pin && (
           <span className={`pin pin--${pin.kind}`} title={pin.kind === "finding" ? "Proposed revision" : "Suggestion"}>
             {pin.n}
@@ -248,19 +247,16 @@ export const BlockView = memo(function BlockView({
           <div className="block__rendered" onClick={onRenderedClick}>
             {block.source.trim() ? (
               <GraphContext.Provider value={graphEditing}>
-                <Markdown text={numbered.text} normalized={!suggested} variant={suggested ? "ai" : "doc"} />
+                <Markdown text={numbered.text} normalized={!suggested} variant={suggested ? "suggestion" : "doc"} />
               </GraphContext.Provider>
             ) : (
-              <p className="block__placeholder">Empty paragraph — click to write</p>
+              <p className="block__placeholder">Empty paragraph. Click to write.</p>
             )}
           </div>
         )}
         {suggested && (
           <div className="suggestion-bar">
-            <span className="suggestion-bar__source">
-              <StatusGlyph suggested size={7} />
-              From the collaborator · not verified
-            </span>
+            <span className="suggestion-bar__source">Suggested by the collaborator. Not checked yet.</span>
             <span className="suggestion-bar__actions">
               <button type="button" className="text-button" onClick={() => onReject(block.id)}>
                 Reject
@@ -268,9 +264,8 @@ export const BlockView = memo(function BlockView({
               <button type="button" className="text-button" onClick={() => onStartEdit(block.id)}>
                 Edit
               </button>
-              <button type="button" className="button button--primary button--small" onClick={() => onAccept(block.id)}>
+              <button type="button" className="button button--primary button--small" onClick={() => onAccept(block.id)} title={`Accept (${shortcut("↵")})`}>
                 Accept
-                <kbd>{shortcut("↵")}</kbd>
               </button>
             </span>
           </div>
@@ -297,16 +292,4 @@ export function replaceGraph(source: string, before: string, after: string): str
     done = true;
     return `${open}${after}${close.startsWith("\n") ? close : `\n${close}`}`;
   });
-}
-
-/** The bracket corners the design draws around the passage under discussion. */
-export function SelectionCorners() {
-  return (
-    <>
-      <span className="corner corner--tl" />
-      <span className="corner corner--tr" />
-      <span className="corner corner--bl" />
-      <span className="corner corner--br" />
-    </>
-  );
 }

@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "../Icons";
-import { Orb, Shimmer } from "./effects";
+import { Working } from "./Working";
 
 /** How long the reasoning stays open once the answer has started. */
 const CLOSE_AFTER = 1000;
@@ -59,8 +59,7 @@ export function Reasoning({
           setOpen((o) => !o);
         }}
       >
-        {thinking ? <Orb activity="thinking" /> : <span className="reasoning__mark" aria-hidden="true" />}
-        <span className="reasoning__label">{thinking ? <Shimmer>Thinking…</Shimmer> : label}</span>
+        <span className="reasoning__label">{thinking ? <Working>Thinking…</Working> : label}</span>
         <ChevronDown size={10} />
       </button>
       <div className="reasoning__panel" aria-hidden={!open}>

@@ -41,7 +41,7 @@ export function StatusMenu({ status, note, onChange, onAsk, onDelete, onClose, s
 
   return (
     <div className="menu status-menu" ref={root} role="menu" onClick={(e) => e.stopPropagation()}>
-      <div className="menu__label">Standing</div>
+      <div className="menu__label">Status</div>
       {STATUSES.map((s) => (
         <button
           key={s}
@@ -52,7 +52,7 @@ export function StatusMenu({ status, note, onChange, onAsk, onDelete, onClose, s
           onClick={() => choose(s)}
         >
           <StatusGlyph status={s} size={8} />
-          <span className="menu__mono">{STATUS_INFO[s].label}</span>
+          <span className="menu__mono">{STATUS_INFO[s].name}</span>
           <span className="menu__hint">{STATUS_INFO[s].meaning}</span>
         </button>
       ))}
@@ -64,7 +64,7 @@ export function StatusMenu({ status, note, onChange, onAsk, onDelete, onClose, s
         onClick={() => choose(undefined)}
       >
         <span className="status-glyph status-glyph--none" />
-        <span className="menu__mono">NONE</span>
+        <span className="menu__mono">None</span>
         <span className="menu__hint">Plain text</span>
       </button>
       {status && (
@@ -93,7 +93,7 @@ export function StatusMenu({ status, note, onChange, onAsk, onDelete, onClose, s
           onClose();
         }}
       >
-        <span className="collab-glyph" />
+        <span className="menu__spacer" />
         <span>Ask about this</span>
         <kbd>{shortcut("L")}</kbd>
       </button>

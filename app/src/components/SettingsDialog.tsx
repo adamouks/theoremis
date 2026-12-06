@@ -27,7 +27,7 @@ function updateLine(status: UpdateStatus): string {
     case "upToDate":
       return "You have the latest version.";
     case "downloading":
-      return `Downloading ${status.version}${status.percent === null ? "…" : ` · ${status.percent}%`}`;
+      return `Downloading version ${status.version}${status.percent === null ? "…" : `, ${status.percent}%`}`;
     case "ready":
       return `Version ${status.version} is ready. Restart to finish updating.`;
     case "installing":
@@ -43,10 +43,7 @@ function LeanSection({ lean }: { lean: LeanApi }) {
   return (
     <section className="settings-section">
       <h3>
-        <span className="lean-mark" aria-hidden="true">
-          ⊢
-        </span>
-        Lean 4 &amp; Mathlib
+        Lean 4 and Mathlib
         <span className="settings-section__tag">Beta</span>
       </h3>
       <LeanSetup lean={lean} />
@@ -116,7 +113,6 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
             <h3>
               <OpenAILogo size={14} />
               ChatGPT
-              <span className="settings-section__tag">Your plan</span>
             </h3>
             <ChatGptAccount session={chatgpt} onChange={onChatgptChange} />
           </section>
@@ -125,7 +121,6 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
             <h3>
               <OllamaMark size={14} />
               Ollama
-              <span className="settings-section__tag">Local models</span>
             </h3>
             <label className="field">
               <span>Server URL</span>
@@ -137,11 +132,11 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
                 onChange={(e) => setOllamaBaseUrl(e.target.value)}
               />
               <small>
-                Runs models on your machine.{" "}
+                Runs models on this computer.{" "}
                 <button type="button" className="link-button" onClick={() => void openUrl("https://ollama.com/download")}>
                   Download Ollama
                 </button>
-                , then pull a model with <code>ollama pull qwen3:8b</code>.
+                , then get a model with <code>ollama pull qwen3:8b</code>.
               </small>
             </label>
           </section>
@@ -165,18 +160,16 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
           </section>
 
           <section className="settings-section">
-            <h3>
-              Updates
-              {updates.version && <span className="settings-section__tag">Version {updates.version}</span>}
-            </h3>
+            <h3>Updates</h3>
             <div className="update-panel">
               <p className={`update-panel__line${updates.status.kind === "error" ? " is-error" : ""}`}>
+                {updates.version && <span className="update-panel__version">Theoremis {updates.version}. </span>}
                 {updateLine(updates.status)}
               </p>
               {updates.status.kind === "ready" || updates.status.kind === "installing" ? (
                 <button
                   type="button"
-                  className="button button--cream button--small"
+                  className="button button--primary button--small"
                   onClick={() => void updates.restart()}
                   disabled={updates.status.kind === "installing"}
                 >
@@ -185,7 +178,7 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
               ) : (
                 <button
                   type="button"
-                  className="button button--ghost button--small"
+                  className="button button--small"
                   onClick={() => void updates.checkNow()}
                   disabled={updates.status.kind === "checking" || updates.status.kind === "downloading"}
                 >
@@ -206,7 +199,7 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
           <button type="button" className="text-button" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="button button--cream" disabled={saving}>
+          <button type="submit" className="button button--primary" disabled={saving}>
             {saving ? "Saving…" : "Save"}
           </button>
         </footer>
@@ -242,12 +235,9 @@ function WorkspaceSection({ onRestart }: { onRestart: () => Promise<void> }) {
 
   return (
     <section className="settings-section">
-      <h3>
-        Workspace
-        <span className="settings-section__tag">{folder?.chosen ? "Your folder" : "On this computer"}</span>
-      </h3>
+      <h3>Workspace</h3>
       <div className="field">
-        <span>Folder</span>
+        <span>{folder?.chosen ? "Your folder" : "Folder"}</span>
         <code className="workspace-path" title={folder?.path}>
           {folder?.path ?? "…"}
         </code>
@@ -258,10 +248,10 @@ function WorkspaceSection({ onRestart }: { onRestart: () => Promise<void> }) {
         </small>
       </div>
       <div className="workspace-actions">
-        <button type="button" className="button button--ghost button--small" disabled={busy} onClick={() => void choose(true)}>
+        <button type="button" className="button button--small" disabled={busy} onClick={() => void choose(true)}>
           Move to a folder…
         </button>
-        <button type="button" className="button button--ghost button--small" disabled={busy} onClick={() => void choose(false)}>
+        <button type="button" className="button button--small" disabled={busy} onClick={() => void choose(false)}>
           Open a shared folder…
         </button>
         {folder?.chosen && (

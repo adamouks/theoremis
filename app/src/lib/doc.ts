@@ -3,13 +3,14 @@ import type { Block, Context, Doc, Status } from "./types";
 
 export const STATUSES: Status[] = ["open", "tested", "draft", "adopted", "proved", "verified"];
 
-export const STATUS_INFO: Record<Status, { label: string; meaning: string; note: string }> = {
-  open: { label: "OPEN", meaning: "Stated, not yet proved", note: "" },
-  tested: { label: "TESTED", meaning: "Numerical evidence, not a proof", note: "evidence, not proof" },
-  draft: { label: "DRAFT", meaning: "Proof in progress", note: "not formalized" },
-  adopted: { label: "ADOPTED", meaning: "Accepted from the collaborator", note: "not formalized" },
-  proved: { label: "PROVED", meaning: "Checked by hand", note: "checked by hand" },
-  verified: { label: "VERIFIED", meaning: "Checked in Lean", note: "checked in Lean" },
+/** Each status: its tag in exported text (`label`), its name on screen, what it means, and its default note. */
+export const STATUS_INFO: Record<Status, { label: string; name: string; meaning: string; note: string }> = {
+  open: { label: "OPEN", name: "Open", meaning: "Stated, not yet proved", note: "" },
+  tested: { label: "TESTED", name: "Tested", meaning: "Numerical evidence, not a proof", note: "evidence, not proof" },
+  draft: { label: "DRAFT", name: "Draft", meaning: "Proof in progress", note: "not formalized" },
+  adopted: { label: "ADOPTED", name: "Adopted", meaning: "Accepted from the collaborator", note: "not formalized" },
+  proved: { label: "PROVED", name: "Proved", meaning: "Checked by hand", note: "checked by hand" },
+  verified: { label: "VERIFIED", name: "Verified", meaning: "Checked in Lean", note: "checked in Lean" },
 };
 
 const RANK: Record<Status, number> = { open: 0, tested: 1, draft: 2, adopted: 2, proved: 3, verified: 4 };

@@ -77,7 +77,7 @@ export function LeanCheckPanel({ code, stored, lean, target, onChecked, onMarkVe
         {running ? (
           <span className="lean-check__status">
             <span className="spinner" aria-hidden="true" />
-            Checking with Lean… loading Mathlib can take a minute.
+            Checking with Lean. Loading Mathlib can take a minute.
           </span>
         ) : result ? (
           <span className="lean-check__status">
@@ -94,7 +94,7 @@ export function LeanCheckPanel({ code, stored, lean, target, onChecked, onMarkVe
         ) : (
           <span className="lean-check__hint">Not checked yet.</span>
         )}
-        <button type="button" className="button button--ghost button--small" onClick={() => void run()} disabled={running}>
+        <button type="button" className="button button--small" onClick={() => void run()} disabled={running}>
           {result ? "Check again" : "Check with Lean"}
         </button>
       </div>
@@ -117,7 +117,7 @@ export function LeanCheckPanel({ code, stored, lean, target, onChecked, onMarkVe
             (target.verified ? (
               <p className="lean-check__done">{target.label} is marked verified.</p>
             ) : (
-              <button type="button" className="button button--cream button--small" onClick={onMarkVerified}>
+              <button type="button" className="button button--primary button--small" onClick={onMarkVerified}>
                 Mark {target.label} as verified
               </button>
             ))}

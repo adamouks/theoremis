@@ -18,7 +18,6 @@
         "minWidth": 960,
         "minHeight": 600,
         "center": true,
-        "theme": "Dark",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "dragDropEnabled": false

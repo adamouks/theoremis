@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { DocumentSummary, Project } from "../lib/types";
 import { Search, StatusGlyph } from "./Icons";
 
@@ -87,28 +87,31 @@ export function CommandPalette({ documents, projects, commands, onOpen, onClose 
         <div className="palette__list" ref={list}>
           {items.length === 0 && <p className="palette__empty">Nothing matches “{query}”.</p>}
           {items.map((item, index) => (
-            <button
-              key={item.kind === "doc" ? item.doc.id : item.command.id}
-              type="button"
-              data-index={index}
-              className={`palette__item${index === active ? " is-active" : ""}`}
-              onMouseEnter={() => setActive(index)}
-              onClick={() => choose(item)}
-            >
-              {item.kind === "doc" ? (
-                <>
-                  <StatusGlyph status={item.doc.status ?? "open"} size={8} />
-                  <span className="palette__label">{item.doc.title || "Untitled"}</span>
-                  <span className="palette__hint">{item.project}</span>
-                </>
-              ) : (
-                <>
-                  <span className="palette__command">›</span>
-                  <span className="palette__label">{item.command.label}</span>
-                  {item.command.hint && <kbd>{item.command.hint}</kbd>}
-                </>
+            <Fragment key={item.kind === "doc" ? item.doc.id : item.command.id}>
+              {(index === 0 || items[index - 1].kind !== item.kind) && (
+                <div className="palette__group">{item.kind === "doc" ? "Documents" : "Commands"}</div>
               )}
-            </button>
+              <button
+                type="button"
+                data-index={index}
+                className={`palette__item${index === active ? " is-active" : ""}`}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(item)}
+              >
+                {item.kind === "doc" ? (
+                  <>
+                    <StatusGlyph status={item.doc.status ?? "open"} size={8} />
+                    <span className="palette__label">{item.doc.title || "Untitled"}</span>
+                    <span className="palette__hint">{item.project}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="palette__label">{item.command.label}</span>
+                    {item.command.hint && <kbd>{item.command.hint}</kbd>}
+                  </>
+                )}
+              </button>
+            </Fragment>
           ))}
         </div>
       </div>

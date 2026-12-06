@@ -18,7 +18,7 @@ Theoremis is a desktop app with two halves joined by Tauri's IPC, plus a separat
 │     ├─ useCollaborator  threads, replies, revisions, Auto and Seminar runs     │
 │     ├─ useImport        files → documents, part by part                        │
 │     ├─ useLean          Lean status, setup, checks                             │
-│     ├─ components/ai/   the collaborator's orbs, reasoning and run timeline    │
+│     ├─ components/ai/   the collaborator's reasoning, runs and sources         │
 │     └─ lib/             pure logic: numbering, prompts, transcripts, graphs…   │
 │                                                                                │
 └───────────────┬────────────────────────────────────────────┬───────────────────┘
@@ -319,35 +319,36 @@ and `search_crossref`.
 
 ### How the collaborator looks
 
-The collaborator's AI surfaces live in `components/ai/`. Motion there carries information
-about what the model is doing; none of it is decoration on its own.
+The collaborator's surfaces live in `components/ai/`. They are plain on purpose: sentences, a
+small spinner while something runs, and the editor's blue for what the collaborator proposes.
 
 | Piece | Shows |
 | --- | --- |
-| `Orb` | What the collaborator is doing (`Activity`). Idle: the sphere only turns. Thinking: dots wander across it. Acting (a tool running in Auto): its bands twist like a Rubik's cube. The header's orb follows the reply that is streaming, and is acting while any seminar member's tool runs. Members' orbs are tinted (`MEMBER_TINTS`) |
-| `EffortGauge` | How hard the model thinks: a dial with a tick per effort the model offers, in the composer |
-| `Shimmer` | Status text while something runs: "Thinking…", "Checking with Lean…" |
+| `Working` | What is running now, as a sentence beside a small spinner: "Thinking…", "Checking with Lean…" |
+| `EffortMenu` | How hard the model thinks, chosen in the composer from the efforts the model offers, each with what it costs |
 | `Reasoning` | What the model thought. It opens while the model thinks, folds a second after the answer starts, and then says how long it thought (`thoughtSeconds`) |
 | `AgentTimeline` | An Auto reply: its text, with each tool on a rail between. Lean's errors open under Details. It ends with what changed, Undo, and how long the run took (`finishedAt`) |
 | `Sources` | What an "Is it known?" reply searched for and found, numbered as it cites them, with Add to references |
-| `SeminarView` | A Seminar reply: a card for each member with its orb, role, objective, what it is doing now, its report, and its steps under Show work. Then the chair's summary, what changed and Undo |
-| `ComposerBeam`, `AutoLabel` | A light around the composer and a lit "Auto" or "Seminar" while the collaborator works on its own |
-| `Sparks` | Two moments worth marking: Lean verifying a statement, and the person taking in a proposal (Accept, Insert) |
-| `Spotlight`, `ThreadEdges` | Proposal cards lit under the pointer, and soft edges where the thread scrolls |
+| `SeminarView` | A Seminar reply: a row for each member, marked in its own colour (`--member-1` … in `styles.css`), with its role, objective, what it is doing now, its report, and its steps under Show work. Then the chair's summary, what changed and Undo |
 
-- **The effects are vendored, behind wrappers.** `src/vendor/` holds Libraries.dev's Thinking
-  Orbs and six React Bits components, as upstream wrote them. `components/ai/effects.tsx`
-  wraps each with Theoremis's colours and sizes, so the rest of the app never imports a
-  vendored file. The reasoning, chain-of-thought, scroll-to-latest and suggestion patterns
-  follow Vercel AI Elements and Prompt Kit, reimplemented in plain CSS (the app has no
-  Tailwind). Licenses are in `THIRD_PARTY_NOTICES.md` and `src/vendor/README.md`.
+- **Patterns, not packages.** The reasoning, chain-of-thought, scroll-to-latest and suggestion
+  patterns follow Vercel AI Elements and Prompt Kit, reimplemented in plain CSS (the app has no
+  Tailwind). Licenses are in `THIRD_PARTY_NOTICES.md`.
 - **Agents Kit's own components aren't used.** They carry a non-commercial license, which
   doesn't fit an MIT app. Only the MIT and Apache-2.0 work it collects is used.
-- **Sparks are earned.** A verified step sparks only when it turns verified in front of the
-  person (pending to verified), not when a thread with one loads.
-- **Everything stops for reduced motion.** The canvas effects check
-  `prefers-reduced-motion` and pause offscreen. The CSS motion stops under the global
-  reduced-motion rule.
+- **Motion answers actions.** Menus and disclosures open with a short transition, and the
+  spinner turns only while something runs. All of it stops under `prefers-reduced-motion`.
+
+### How the app looks
+
+`styles.css` sets the whole interface from a short list of tokens at its top, with a light and
+a dark value for each; the window follows the system's appearance. The document is set in
+Computer Modern (KaTeX's own `KaTeX_Main`), so its prose and its mathematics are one face, with
+a paper's title block and abstract. The interface around it is set in Atkinson Hyperlegible
+Next. One accent, the editor's blue (`--blue`), means one thing: something the collaborator
+proposes, or something you can act on. A suggestion stays in that blue until you accept it.
+Graphs are drawn on a canvas, so they ask `useDark` (`lib/useColorScheme.ts`) and redraw when
+the appearance changes.
 
 ### Providers
 
@@ -377,7 +378,7 @@ Model lists are fetched by `list_models`, which reports each provider's availabi
 message to show when it isn't (Ollama not running, not signed in).
 
 **Effort.** Each model lists the efforts it takes, least first (`ModelInfo.efforts`), and the
-composer offers them as a gauge. The choice is kept per model (`efforts` in settings, keyed
+composer offers them on a menu. The choice is kept per model (`efforts` in settings, keyed
 `provider:model`) and sent with every request; `resolveEffort` in `lib/effort.ts` falls back to
 the model's default when a remembered choice is no longer offered.
 
@@ -386,7 +387,7 @@ the model's default when a remembered choice is no longer offered.
 | ChatGPT | The catalog's `supported_reasoning_levels` and `default_reasoning_level` (`none` … `xhigh`, shown as Instant … Max) | `reasoning: { effort, summary: "auto" }`, so the reply also streams summaries of its reasoning. A 400 naming `reasoning.summary` or `reasoning.effort` is retried without it (`Options::without_refused`) |
 | Ollama | `thinking` in the model's capabilities: gpt-oss takes `low`, `medium` or `high`; other thinking models take `none` (Instant) or `think` | `think: false`, `think: true`, or the level |
 
-Models that offer no choice show no gauge and get no effort.
+Models that offer no choice show no effort menu and get no effort.
 
 ## Macros and references
 
@@ -657,8 +658,8 @@ someone with access to the unlocked user account. The vault's key is in that use
 hover styles in `hover.css`, and Download buttons (`download.ts`). The hero is the app's window
 replaying a review, in `hero.css` (the app's own tokens and sizes) and `main.ts` (the script);
 when the app's interface changes, the hero should change with it. Its orb is drawn by
-`orb.ts` with the app's vendored Thinking Orbs engine, imported from `app/src/vendor`, the
-one place the site uses the app's code. The buttons ask GitHub's API for the latest release
+`orb.ts` with the Thinking Orbs engine vendored in `app/src/vendor`, the one place the site
+uses the app's code. The buttons ask GitHub's API for the latest release
 and pick the installer for the visitor's OS and architecture, falling back to the releases
 page. Its figures are HTML with live KaTeX, like the app, except the 3D surface in §5, an SVG
 drawn by `site/scripts/draw-surface.py`. Vercel builds it from `vercel.json` on every push to
@@ -721,7 +722,7 @@ as production.
 | Change what the collaborator is told | `lib/prompts.ts` |
 | Give the collaborator a new tool in Auto mode | `AGENT_TOOLS` and `runTool` in `lib/agent.ts` (a document-to-document function, with a test), and its working label in `components/ai/AgentTimeline.tsx` |
 | Name or describe a new effort | `LABELS` and `NOTES` in `lib/effort.ts`, and its place in `sort_efforts` (`providers/mod.rs`) |
-| Change the collaborator's effects or their colours | The wrappers in `components/ai/effects.tsx`. Leave `src/vendor/` as upstream wrote it, and list any change in `src/vendor/README.md` |
+| Change the app's colours, type or spacing | The tokens at the top of `styles.css`, each with its light and dark value; graphs' colours in `Graph2D.tsx` and `scene3d.ts` |
 | Change how a seminar is convened, or how many members and rounds it may take | `CHAIR` and `membership` in `lib/prompts.ts`; `CONVENE`, `MAX_MEMBERS`, `MEMBER_ROUNDS` and `concurrency` in `lib/seminar.ts` |
 | Change the LaTeX export | `documentToLatex` in `lib/latexExport.ts` (pure, with tests); the files around it in `lib/exportDocument.ts` |
 | Change how documents print | `PrintDocument.tsx` (what prints and when it's ready), `lib/printLayout.ts` (pages and equations, with tests), the print rules in `styles.css`; run `npm run test:print` |

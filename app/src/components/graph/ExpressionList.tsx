@@ -2,6 +2,9 @@ import katex from "katex";
 import { memo, useEffect, useRef, useState } from "react";
 import type { GraphSpec, Item } from "../../lib/graph/spec";
 import { paletteColor } from "../../lib/graph/spec";
+import { useDark } from "../../lib/useColorScheme";
+import { Close, Pause, Play } from "../Icons";
+import { onPlane } from "./Graph2D";
 
 interface Props {
   spec: GraphSpec;
@@ -33,6 +36,7 @@ export function ExpressionList({ spec, editable, values, colorOf, onSlide, onCom
   const [draft, setDraft] = useState("");
   const [adding, setAdding] = useState("");
   const [palette, setPalette] = useState<number | null>(null);
+  const dark = useDark();
 
   const startEdit = (item: Item) => {
     if (!editable) return;
@@ -91,7 +95,7 @@ export function ExpressionList({ spec, editable, values, colorOf, onSlide, onCom
                           key={c}
                           type="button"
                           className="graph-palette__color"
-                          style={{ background: c }}
+                          style={{ background: onPlane(c, dark) }}
                           aria-label={`Color ${c}`}
                           onClick={() => {
                             onSetOption(item.line, "color", c);
@@ -153,7 +157,7 @@ export function ExpressionList({ spec, editable, values, colorOf, onSlide, onCom
               {item.kind === "slider" && <Slider item={item} value={values[item.name] ?? item.value} editable={editable} onSlide={onSlide} onCommit={onCommitSlider} />}
               {editable && (
                 <button type="button" className="graph-row__delete" aria-label="Remove" title="Remove" onClick={() => onReplaceLine(item.line, null)}>
-                  ×
+                  <Close size={9} />
                 </button>
               )}
             </>
@@ -230,7 +234,7 @@ function Slider({
           setPlaying((p) => !p);
         }}
       >
-        {playing ? "❚❚" : "▶"}
+        {playing ? <Pause /> : <Play />}
       </button>
       <span className="graph-slider__bound">{formatValue(item.min)}</span>
       <input

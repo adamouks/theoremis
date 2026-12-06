@@ -19,9 +19,10 @@ const PAPER_3D: Theme3D = {
 };
 
 const FONTS: Record<LabelKind, string> = {
-  axis: "italic 15px 'Literata Variable', 'Literata', Georgia, serif",
-  tick: "11.5px 'Geist Variable', 'Geist', system-ui, sans-serif",
-  point: "12px 'Geist Variable', 'Geist', system-ui, sans-serif",
+  // The axes are named in the mathematics' own italic, as in the document.
+  axis: "italic 15px KaTeX_Math, 'Times New Roman', serif",
+  tick: "11.5px 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif",
+  point: "12px 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif",
 };
 
 /** How much of the picture the box and its numbers may fill, from the middle out. */

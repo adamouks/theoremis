@@ -3,10 +3,8 @@
 // app around it. When the copy is ready it says so on <html>, with what a complete print holds.
 
 import ReactDOM from "react-dom/client";
-import "@fontsource-variable/geist";
-import "@fontsource-variable/geist-mono";
-import "@fontsource-variable/literata/opsz.css";
-import "@fontsource-variable/literata/opsz-italic.css";
+import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+import "@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css";
 import "katex/dist/katex.min.css";
 import "../styles.css";
 import { PrintDocument } from "../components/PrintDocument";

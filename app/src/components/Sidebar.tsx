@@ -52,14 +52,25 @@ export function Sidebar({
       <div className={`sidebar__chrome${showWindowControlsSpace ? "" : " sidebar__chrome--compact"}`} data-tauri-drag-region />
       <div className="sidebar__brand" data-tauri-drag-region>
         <span className="wordmark">Theoremis</span>
-        <span className="tombstone" title="∎" />
       </div>
 
-      <button type="button" className="sidebar__search" onClick={onSearch}>
-        <Search />
-        <span>Search or jump to</span>
-        <kbd>{shortcut("K")}</kbd>
-      </button>
+      <div className="sidebar__nav">
+        <button type="button" className="sidebar__search" onClick={onSearch} title={`Search documents and commands (${shortcut("K")})`}>
+          <Search />
+          <span>Search</span>
+          <kbd>{shortcut("K")}</kbd>
+        </button>
+        <button type="button" className="sidebar__row" onClick={() => onNewDocument()}>
+          <Plus size={14} />
+          <span className="sidebar__label">New document</span>
+          <kbd>{shortcut("N")}</kbd>
+        </button>
+        <button type="button" className="sidebar__row" onClick={onImport} title="Import a paper, photos of notes, LaTeX, Markdown or Word">
+          <ImportFile size={14} />
+          <span className="sidebar__label">Import</span>
+          <kbd>{shortcut("O")}</kbd>
+        </button>
+      </div>
 
       <div className="sidebar__section">
         <span>Projects</span>
@@ -202,28 +213,13 @@ export function Sidebar({
             title={`Install Theoremis ${update.version} and restart`}
           >
             <span className="update-dot" aria-hidden="true" />
-            <span>{update.kind === "installing" ? "Updating…" : `Restart to update`}</span>
-            <kbd>{update.version}</kbd>
+            <span className="sidebar__label">{update.kind === "installing" ? "Updating…" : `Restart to update to ${update.version}`}</span>
           </button>
         )}
-        <button type="button" className="sidebar__row" onClick={() => onNewDocument()}>
-          <span className="dashed-plus">
-            <Plus size={10} />
-          </span>
-          <span>New document</span>
-          <kbd>{shortcut("N")}</kbd>
-        </button>
-        <button type="button" className="sidebar__row" onClick={onImport} title="Transcribe a paper, photos of notes, LaTeX, Markdown, Word…">
-          <span className="dashed-plus dashed-plus--plain">
-            <ImportFile size={11} />
-          </span>
-          <span>Import</span>
-          <kbd>{shortcut("O")}</kbd>
-        </button>
-        <button type="button" className="sidebar__row sidebar__row--user" onClick={onSettings}>
-          {displayName ? <span className="avatar">{initials(displayName)}</span> : <Gear />}
-          <span>{displayName || "Settings"}</span>
-          <kbd>{shortcut(",")}</kbd>
+        <button type="button" className="sidebar__row sidebar__row--user" onClick={onSettings} title={`Settings (${shortcut(",")})`}>
+          {displayName && <span className="avatar">{initials(displayName)}</span>}
+          <span className="sidebar__label">{displayName || "Settings"}</span>
+          <Gear />
         </button>
       </div>
     </aside>

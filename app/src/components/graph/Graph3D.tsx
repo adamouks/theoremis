@@ -6,8 +6,9 @@ import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer
 import type { Scope } from "../../lib/graph/expr";
 import type { Vec3 } from "../../lib/graph/plot3d";
 import type { GraphSpec, Item } from "../../lib/graph/spec";
+import { useDark } from "../../lib/useColorScheme";
 import type { GraphHandle } from "./Graph2D";
-import { addLights, buildContent, buildFrame, disposeGroup, HOME, SCREEN_3D, type LabelKind } from "./scene3d";
+import { addLights, buildContent, buildFrame, disposeGroup, HOME, SCREEN_3D_DARK, SCREEN_3D_LIGHT, type LabelKind } from "./scene3d";
 
 interface Props {
   spec: GraphSpec;
@@ -56,6 +57,8 @@ export default function Graph3D({ spec, scope, height, colorOf, handle }: Props)
   const stage = useRef<Stage | null>(null);
   const [failed, setFailed] = useState(false);
   const [rotating, setRotating] = useState(false);
+  const dark = useDark();
+  const theme = dark ? SCREEN_3D_DARK : SCREEN_3D_LIGHT;
 
   // The renderer, camera and controls, made once.
   useEffect(() => {
@@ -69,7 +72,6 @@ export default function Graph3D({ spec, scope, height, colorOf, handle }: Props)
       return;
     }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    renderer.setClearColor(0x1a1b21);
     renderer.localClippingEnabled = true;
     el.appendChild(renderer.domElement);
     const labels = new CSS2DRenderer();
@@ -166,25 +168,33 @@ export default function Graph3D({ spec, scope, height, colorOf, handle }: Props)
     s.request();
   }, [rotating]);
 
-  // The box, axes and grid, rebuilt when the window changes.
+  // The background follows the page, light or dark.
+  useEffect(() => {
+    const s = stage.current;
+    if (!s) return;
+    s.renderer.setClearColor(dark ? 0x1b1d21 : 0xffffff);
+    s.request();
+  }, [dark]);
+
+  // The box, axes and grid, rebuilt when the window or the appearance changes.
   const boxKey = JSON.stringify([spec.view.x, spec.view.y, spec.view.z, spec.view.grid, spec.view.axes]);
   useEffect(() => {
     const s = stage.current;
     if (!s) return;
     disposeGroup(s.frame, dropLabel);
-    buildFrame(s.frame, spec, SCREEN_3D, label);
+    buildFrame(s.frame, spec, theme, label);
     s.request();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [boxKey]);
+  }, [boxKey, theme]);
 
   // What's drawn, rebuilt when the expressions or sliders change.
   useEffect(() => {
     const s = stage.current;
     if (!s) return;
     disposeGroup(s.content, dropLabel);
-    s.lineMaterials = buildContent(s.content, spec, scope, colorOf, SCREEN_3D, s.size, label);
+    s.lineMaterials = buildContent(s.content, spec, scope, colorOf, theme, s.size, label);
     s.request();
-  }, [spec, scope, colorOf]);
+  }, [spec, scope, colorOf, theme]);
 
   if (failed) return <div className="graph3d graph3d--failed" style={{ height }}>3D graphs need WebGL, which isn’t available here.</div>;
   return <div ref={host} className="graph3d" style={{ height }} />;

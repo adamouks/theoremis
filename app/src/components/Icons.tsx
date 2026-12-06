@@ -3,7 +3,7 @@ import type { Status } from "../lib/types";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
-// Line icons drawn on the design's 12/14px grids with 1.3px strokes.
+// Line icons drawn on 12/14px grids with 1.3px strokes.
 function Icon({ size = 14, viewBox = "0 0 14 14", strokeWidth = 1.3, children, ...props }: IconProps) {
   return (
     <svg
@@ -76,6 +76,62 @@ export const GraphIcon = (p: IconProps) => (
   <Icon size={12} viewBox="0 0 12 12" {...p}>
     <path d="M2 1.75v8.5h8.25" />
     <path d="M3.25 8.5c1.5-.25 2-5.75 3.5-5.75S8.5 6 10 5.5" />
+  </Icon>
+);
+
+/** A paper clip: attaching files. */
+export const Paperclip = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M11.5 6.6 7.15 10.95a2.75 2.75 0 0 1-3.9-3.9l4.6-4.6a1.85 1.85 0 0 1 2.6 2.6L6.1 9.4a.9.9 0 0 1-1.3-1.3l4.1-4.1" />
+  </Icon>
+);
+
+/** A dial: how hard the model thinks. */
+export const Gauge = (p: IconProps) => (
+  <Icon size={13} {...p}>
+    <path d="M2.4 10a4.75 4.75 0 1 1 9.2 0" />
+    <path d="M7 8.6 9.2 5.6" />
+  </Icon>
+);
+
+export const Play = (p: IconProps) => (
+  <svg width={p.size ?? 8} height={p.size ?? 8} viewBox="0 0 8 8" aria-hidden="true">
+    <path d="M2 1.2v5.6a.4.4 0 0 0 .6.35l4.6-2.8a.4.4 0 0 0 0-.7L2.6.85A.4.4 0 0 0 2 1.2Z" fill="currentColor" />
+  </svg>
+);
+
+export const Pause = (p: IconProps) => (
+  <svg width={p.size ?? 8} height={p.size ?? 8} viewBox="0 0 8 8" aria-hidden="true">
+    <rect x="1.5" y="1" width="1.8" height="6" rx="0.5" fill="currentColor" />
+    <rect x="4.7" y="1" width="1.8" height="6" rx="0.5" fill="currentColor" />
+  </svg>
+);
+
+export const Minus = (p: IconProps) => (
+  <Icon size={12} viewBox="0 0 12 12" {...p}>
+    <path d="M2.5 6h7" />
+  </Icon>
+);
+
+/** Four corners: back to the whole picture. */
+export const Fit = (p: IconProps) => (
+  <Icon size={12} viewBox="0 0 12 12" {...p}>
+    <path d="M2 4.5V2.75A.75.75 0 0 1 2.75 2H4.5M7.5 2h1.75a.75.75 0 0 1 .75.75V4.5M10 7.5v1.75a.75.75 0 0 1-.75.75H7.5M4.5 10H2.75A.75.75 0 0 1 2 9.25V7.5" />
+  </Icon>
+);
+
+/** Two arrows apart: open larger. */
+export const Expand = (p: IconProps) => (
+  <Icon size={12} viewBox="0 0 12 12" {...p}>
+    <path d="M7 2h3v3M10 2 6.75 5.25M5 10H2V7M2 10l3.25-3.25" />
+  </Icon>
+);
+
+/** An orbit around an axis: turning a 3D view. */
+export const Orbit = (p: IconProps) => (
+  <Icon size={12} viewBox="0 0 12 12" {...p}>
+    <ellipse cx="6" cy="6" rx="4.5" ry="2.25" />
+    <path d="M6 1.5v9M9.1 3.1l1.05.7-.85 1" />
   </Icon>
 );
 
@@ -176,18 +232,18 @@ export const Retry = (p: IconProps) => (
   </Icon>
 );
 
-/** The collaborator's mark: a small open square in the accent colour. */
 export const ArrowUpRight = (p: IconProps) => (
   <Icon size={12} viewBox="0 0 12 12" {...p}>
     <path d="M4 8 8.5 3.5M4.5 3.5h4v4" />
   </Icon>
 );
 
+/** The collaborator's mark: a small open square in its blue, like the □ of what it adopts. */
 export function CollaboratorGlyph({ size = 9 }: { size?: number }) {
   return <span className="collab-glyph" style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
-/** The status marks from the design: ○ open, ⊙ tested, ◐ draft, □ adopted, ● proved, ■ verified. */
+/** The status marks: ○ open, ⊙ tested, ◐ draft, □ adopted, ● proved, ■ verified. */
 export function StatusGlyph({ status, size = 7, suggested = false }: { status?: Status; size?: number; suggested?: boolean }) {
   const kind = suggested ? "suggested" : (status ?? "open");
   return <span className={`status-glyph status-glyph--${kind}`} style={{ width: size, height: size }} aria-hidden="true" />;

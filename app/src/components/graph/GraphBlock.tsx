@@ -2,9 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from "react-dom";
 import { evaluateScope, parseGraph, replaceLine, setOption, sliderLine, viewLine, type Dim, type Item } from "../../lib/graph/spec";
 import type { Window2D } from "../../lib/graph/plot2d";
-import { Close } from "../Icons";
+import { useDark } from "../../lib/useColorScheme";
+import { Close, Expand, Fit, Minus, Orbit, Plus } from "../Icons";
 import { ExpressionList } from "./ExpressionList";
-import { Graph2D, itemColor, type GraphHandle } from "./Graph2D";
+import { Graph2D, itemColor, onPlane, type GraphHandle } from "./Graph2D";
 
 // three.js is large; load it with the first 3D graph.
 const Graph3D = lazy(() => import("./Graph3D"));
@@ -62,7 +63,8 @@ export function GraphBlock({ code, dim, editable, compact, onChange }: Props) {
   };
 
   const height = spec.view.height ?? (compact ? 230 : 330);
-  const colorOf = useCallback((item: Item) => itemColor(spec, item), [spec]);
+  const dark = useDark();
+  const colorOf = useCallback((item: Item) => onPlane(itemColor(spec, item), dark), [spec, dark]);
   const drawable = spec.items.filter((i) => i.kind !== "note").length;
 
   const body = (wide: boolean) => (
@@ -83,26 +85,32 @@ export function GraphBlock({ code, dim, editable, compact, onChange }: Props) {
         )}
         <div className="graph__tools">
           {dim === 3 && (
-            <button type="button" className="graph__tool" title="Turn the view" onClick={() => graph.current?.rotate?.()}>
-              ⟳
+            <button type="button" className="graph__tool" title="Turn the view" aria-label="Turn the view" onClick={() => graph.current?.rotate?.()}>
+              <Orbit />
             </button>
           )}
-          <button type="button" className="graph__tool" title="Zoom in" onClick={() => graph.current?.zoom(dim === 2 ? 0.6 : 0.8)}>
-            +
+          <button type="button" className="graph__tool" title="Zoom in" aria-label="Zoom in" onClick={() => graph.current?.zoom(dim === 2 ? 0.6 : 0.8)}>
+            <Plus />
           </button>
-          <button type="button" className="graph__tool" title="Zoom out" onClick={() => graph.current?.zoom(dim === 2 ? 1 / 0.6 : 1.25)}>
-            −
+          <button type="button" className="graph__tool" title="Zoom out" aria-label="Zoom out" onClick={() => graph.current?.zoom(dim === 2 ? 1 / 0.6 : 1.25)}>
+            <Minus />
           </button>
-          <button type="button" className="graph__tool" title={dim === 2 ? "Back to the original window" : "Back to the original view"} onClick={() => graph.current?.reset()}>
-            ⌂
+          <button
+            type="button"
+            className="graph__tool"
+            title={dim === 2 ? "Back to the original window" : "Back to the original view"}
+            aria-label={dim === 2 ? "Back to the original window" : "Back to the original view"}
+            onClick={() => graph.current?.reset()}
+          >
+            <Fit />
           </button>
           {editable && moved && dim === 2 && (
             <button type="button" className="graph__tool graph__tool--text" title="Save this window in the graph" onClick={keepView}>
               Keep view
             </button>
           )}
-          <button type="button" className="graph__tool" title={wide ? "Close" : "Open large"} onClick={() => setExpanded((e) => !e)}>
-            {wide ? <Close size={10} /> : "⤢"}
+          <button type="button" className="graph__tool" title={wide ? "Close" : "Open large"} aria-label={wide ? "Close" : "Open large"} onClick={() => setExpanded((e) => !e)}>
+            {wide ? <Close size={10} /> : <Expand />}
           </button>
         </div>
       </div>

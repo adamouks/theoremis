@@ -187,6 +187,30 @@ export type CodeFooter = (language: string | undefined, code: string) => ReactNo
 
 const CodeFooterContext = createContext<CodeFooter | undefined>(undefined);
 
+const LANGUAGE_NAMES: Record<string, string> = {
+  lean: "Lean",
+  lean4: "Lean",
+  tex: "LaTeX",
+  latex: "LaTeX",
+  bibtex: "BibTeX",
+  python: "Python",
+  py: "Python",
+  js: "JavaScript",
+  javascript: "JavaScript",
+  ts: "TypeScript",
+  typescript: "TypeScript",
+  sage: "Sage",
+  json: "JSON",
+  sh: "Shell",
+  bash: "Shell",
+};
+
+/** A code block's language as people write it, e.g. "Lean" for `lean4`. */
+function languageName(language: string | undefined): string {
+  if (!language) return "Text";
+  return LANGUAGE_NAMES[language.toLowerCase()] ?? language.charAt(0).toUpperCase() + language.slice(1);
+}
+
 function CodeBlock({ children, ...props }: ComponentProps<"pre">) {
   const [copied, setCopied] = useState(false);
   const footer = useContext(CodeFooterContext);
@@ -201,7 +225,7 @@ function CodeBlock({ children, ...props }: ComponentProps<"pre">) {
   return (
     <div className="code-block">
       <div className="code-block__bar">
-        <span>{language ?? "text"}</span>
+        <span>{languageName(language)}</span>
         <button
           type="button"
           className="code-block__copy"
@@ -247,18 +271,18 @@ const components: Components = {
       <table {...props} />
     </div>
   ),
-  // The collaborator marks findings **MINOR** etc.; show those as the design's severity tags.
+  // The collaborator marks findings **MINOR** etc.; show those as severity tags, in plain words.
   strong: ({ node: _node, children, ...props }) => {
     const text = textOf(children).trim();
-    if (SEVERITIES.has(text)) return <span className={`severity severity--${text.toLowerCase()}`}>{text}</span>;
+    if (SEVERITIES.has(text)) return <span className={`severity severity--${text.toLowerCase()}`}>{text.charAt(0) + text.slice(1).toLowerCase()}</span>;
     return <strong {...props}>{children}</strong>;
   },
 };
 
 interface Props {
   text: string;
-  /** Which typographic setting to use: the document's serif, a collaborator reply, and so on. */
-  variant?: "doc" | "ai" | "note" | "context" | "question" | "diff";
+  /** Which typographic setting to use: the page, a suggestion for it, a collaborator reply, and so on. */
+  variant?: "doc" | "suggestion" | "ai" | "note" | "context" | "question" | "diff";
   /** Skip delimiter normalization when the caller already did it (e.g. numbered blocks). */
   normalized?: boolean;
   codeFooter?: CodeFooter;

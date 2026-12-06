@@ -243,7 +243,7 @@ export default function App() {
             if (!margins.has(block.id)) {
               margins.set(block.id, {
                 title: "Proposed revision",
-                detail: `${MODE_LABELS[m.mode]} · open in review`,
+                detail: "Review it in the collaborator",
                 tone: "finding",
                 onClick: () => openThread(t.id),
               });
@@ -264,7 +264,7 @@ export default function App() {
         if (about?.m) {
           margins.set(block.id, {
             title: MODE_LABELS[about.m.mode] === "Ask" ? "Discussed" : MODE_LABELS[about.m.mode],
-            detail: `Collaborator · ${timeAgo(about.t.updatedAt)}`,
+            detail: `In the collaborator, ${timeAgo(about.t.updatedAt)}`,
             tone: "thread",
             onClick: () => openThread(about.t.id),
           });
@@ -691,7 +691,6 @@ export default function App() {
           shortcut={shortcut}
           onNew={() => newDocument()}
           onImport={() => pickFiles("new")}
-          onSearch={() => setPaletteOpen(true)}
         />
       )}
 
@@ -894,32 +893,24 @@ function EmptyMain({
   shortcut,
   onNew,
   onImport,
-  onSearch,
 }: {
   loaded: boolean;
   shortcut: (keys: string) => string;
   onNew: () => void;
   onImport: () => void;
-  onSearch: () => void;
 }) {
   return (
     <main className="document document--empty" data-tauri-drag-region>
       {loaded && (
         <div className="empty-main">
-          <div className="empty-main__mark">
-            <span className="wordmark wordmark--large">Theoremis</span>
-            <span className="tombstone tombstone--large" />
-          </div>
+          <span className="wordmark wordmark--large">Theoremis</span>
           <p>Open a document from the sidebar, start a new one, or import a paper or your notes.</p>
           <div className="empty-main__actions">
-            <button type="button" className="button button--cream" onClick={onNew}>
+            <button type="button" className="button button--primary" onClick={onNew}>
               New document <kbd>{shortcut("N")}</kbd>
             </button>
-            <button type="button" className="button button--ghost" onClick={onImport}>
-              Import <kbd>{shortcut("O")}</kbd>
-            </button>
-            <button type="button" className="button button--ghost" onClick={onSearch}>
-              Search <kbd>{shortcut("K")}</kbd>
+            <button type="button" className="button" onClick={onImport}>
+              Import… <kbd>{shortcut("O")}</kbd>
             </button>
           </div>
         </div>

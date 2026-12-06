@@ -29,10 +29,10 @@ export function ImportBanner({ doc, job, canContinue, model, onStop, onDismiss, 
   let detail: string;
   if (active) {
     title = mine.detail;
-    detail = `${mine.name}${by}${mine.queued ? ` · ${mine.queued} more waiting` : ""}`;
+    detail = `${mine.name}${by}${mine.queued ? `. ${mine.queued} more waiting.` : ""}`;
   } else if (mine?.stage === "done") {
     title = origin?.model || mine.model ? "Transcribed. Check it against the original." : "Imported.";
-    detail = `${mine.name}${by}${mine.figures ? ` · ${mine.figures} ${mine.figures === 1 ? "figure" : "figures"} copied` : ""}`;
+    detail = `${mine.name}${by}${mine.figures ? `, with ${mine.figures} ${mine.figures === 1 ? "figure" : "figures"}` : ""}`;
   } else if (mine?.stage === "failed") {
     title = mine.error ?? "The import stopped.";
     detail = origin && unfinished ? `Transcribed up to page ${origin.done} of ${origin.to}.` : mine.name;

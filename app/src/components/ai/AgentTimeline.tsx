@@ -2,12 +2,12 @@
 // tool it used, in order, then what it changed. The rail follows Vercel AI Elements' Chain of
 // Thought (Apache-2.0, see THIRD_PARTY_NOTICES.md).
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { effortLabel } from "../../lib/effort";
 import type { AgentRun, AgentStep, Doc } from "../../lib/types";
 import { Check, ChevronDown, Retry } from "../Icons";
 import { Markdown, type CodeFooter } from "../Markdown";
-import { Orb, Shimmer, Sparks, type ClickSparkHandle } from "./effects";
+import { Working } from "./Working";
 
 /** What a tool is doing while it runs. */
 export const WORKING: Record<string, string> = {
@@ -75,8 +75,7 @@ export function AgentTimeline({
     <div className="agent">
       {streaming && !last && (
         <div className="agent-working">
-          <Orb activity="thinking" />
-          <Shimmer>Working with {model ?? "the model"}…</Shimmer>
+          <Working>Working with {model ?? "the model"}…</Working>
         </div>
       )}
       {groups.map((group, g) =>
@@ -90,11 +89,11 @@ export function AgentTimeline({
             {deciding && g === groups.length - 1 && (
               <li className="agent-step is-pending is-thinking">
                 <div className="agent-step__node">
-                  <Orb activity="thinking" />
+                  <span className="spinner" aria-hidden="true" />
                 </div>
                 <div className="agent-step__main">
-                  <span className="agent-step__label">
-                    <Shimmer>Thinking with {model ?? "the model"}…</Shimmer>
+                  <span className="agent-step__label" role="status">
+                    Thinking with {model ?? "the model"}…
                   </span>
                 </div>
               </li>
@@ -126,9 +125,9 @@ export function AgentTimeline({
           )}
           {run.finishedAt && (
             <span className="agent-summary__meta">
-              Worked for {elapsed(run.finishedAt - startedAt)}
-              {tools > 0 && ` · ${tools} ${tools === 1 ? "step" : "steps"}`}
-              {effort && ` · ${effortLabel(effort)}`}
+              {[`Worked for ${elapsed(run.finishedAt - startedAt)}`, tools > 0 && `${tools} ${tools === 1 ? "step" : "steps"}`, effort && `${effortLabel(effort).toLowerCase()} effort`]
+                .filter(Boolean)
+                .join(", ")}
             </span>
           )}
         </div>
@@ -139,14 +138,6 @@ export function AgentTimeline({
 
 export function StepRow({ step, doc, onShowBlock }: { step: ToolStep; doc: Doc; onShowBlock: (blockId: string) => void }) {
   const [open, setOpen] = useState(false);
-  const sparks = useRef<ClickSparkHandle>(null);
-  const wasPending = useRef(step.pending);
-
-  // A statement Lean has just verified gets a moment of celebration; one loaded later doesn't.
-  useEffect(() => {
-    if (wasPending.current && !step.pending && step.verified) sparks.current?.spark();
-    wasPending.current = step.pending;
-  }, [step.pending, step.verified]);
 
   const state = step.pending ? "is-pending" : !step.ok ? "is-failed" : step.verified ? "is-verified" : "is-done";
   const shown = !step.pending && !!step.blockId && doc.blocks.some((b) => b.id === step.blockId);
@@ -154,20 +145,18 @@ export function StepRow({ step, doc, onShowBlock }: { step: ToolStep; doc: Doc; 
   return (
     <li className={`agent-step ${state}`}>
       <div className="agent-step__node">
-        <Sparks ref={sparks} className="agent-step__spark" disabled={!step.verified}>
-          {step.pending ? (
-            <Orb activity="acting" />
-          ) : (
-            <span className="agent-step__mark" aria-hidden="true">
-              {step.ok ? <Check /> : "!"}
-            </span>
-          )}
-        </Sparks>
+        {step.pending ? (
+          <span className="spinner" aria-hidden="true" />
+        ) : (
+          <span className="agent-step__mark" aria-hidden="true">
+            {step.ok ? <Check /> : "!"}
+          </span>
+        )}
       </div>
       <div className="agent-step__main">
         <div className="agent-step__row">
           <span className="agent-step__label">
-            {step.pending ? <Shimmer>{WORKING[step.name] ?? "Working"}…</Shimmer> : <Markdown text={step.label} variant="note" />}
+            {step.pending ? <span role="status">{WORKING[step.name] ?? "Working"}…</span> : <Markdown text={step.label} variant="note" />}
           </span>
           {shown && (
             <button type="button" className="link-button agent-step__show" onClick={() => onShowBlock(step.blockId!)}>
