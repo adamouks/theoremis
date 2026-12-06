@@ -47,12 +47,12 @@ export interface PlaneTheme {
 }
 
 const DARK: PlaneTheme = {
-  background: "#1b1d21",
+  background: "#0a0a0a",
   gridMinor: "rgba(255,255,255,0.045)",
   gridMajor: "rgba(255,255,255,0.1)",
-  axis: "rgba(230,232,235,0.55)",
-  label: "rgba(198,203,210,0.8)",
-  pointLabel: "rgba(230,232,235,0.92)",
+  axis: "rgba(250,250,250,0.5)",
+  label: "rgba(212,212,212,0.8)",
+  pointLabel: "rgba(250,250,250,0.92)",
   font: 11,
   color: (c) => c,
 };

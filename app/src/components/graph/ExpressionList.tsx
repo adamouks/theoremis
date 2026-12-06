@@ -1,5 +1,5 @@
 import katex from "katex";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { GraphSpec, Item } from "../../lib/graph/spec";
 import { paletteColor } from "../../lib/graph/spec";
 import { useDark } from "../../lib/useColorScheme";
@@ -223,12 +223,14 @@ function Slider({
   }, [playing, item, onSlide]);
 
   const step = item.step ?? (item.max - item.min) / 1000;
+  // How far along the track the value is, for the filled part of it (styles.css).
+  const fill = item.max > item.min ? Math.min(100, Math.max(0, ((value - item.min) / (item.max - item.min)) * 100)) : 0;
   return (
     <div className="graph-slider" onClick={(e) => e.stopPropagation()}>
       <button
         type="button"
         className={`graph-slider__play${playing ? " is-playing" : ""}`}
-        aria-label={playing ? "Pause" : "Play"}
+        aria-label={playing ? `Pause ${item.name}` : `Play ${item.name}`}
         onClick={() => {
           if (playing && editable) onCommit(item, latest.current);
           setPlaying((p) => !p);
@@ -239,6 +241,8 @@ function Slider({
       <span className="graph-slider__bound">{formatValue(item.min)}</span>
       <input
         type="range"
+        aria-label={item.name}
+        style={{ "--fill": `${fill}%` } as CSSProperties}
         min={item.min}
         max={item.max}
         step={step}

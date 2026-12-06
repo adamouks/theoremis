@@ -220,10 +220,34 @@ export const Compare = (p: IconProps) => (
   </Icon>
 );
 
+/** Settings: a cog with eight teeth, so it can't be taken for the sun. */
 export const Gear = (p: IconProps) => (
+  <Icon strokeWidth={1.15} {...p}>
+    <path d="M5.14 2.85L5.08 1.21L8.92 1.21L8.86 2.85A4.55 4.55 0 0 1 8.63 2.75L9.74 1.55L12.45 4.26L11.25 5.37A4.55 4.55 0 0 1 11.15 5.14L12.79 5.08L12.79 8.92L11.15 8.86A4.55 4.55 0 0 1 11.25 8.63L12.45 9.74L9.74 12.45L8.63 11.25A4.55 4.55 0 0 1 8.86 11.15L8.92 12.79L5.08 12.79L5.14 11.15A4.55 4.55 0 0 1 5.37 11.25L4.26 12.45L1.55 9.74L2.75 8.63A4.55 4.55 0 0 1 2.85 8.86L1.21 8.92L1.21 5.08L2.85 5.14A4.55 4.55 0 0 1 2.75 5.37L1.55 4.26L4.26 1.55L5.37 2.75A4.55 4.55 0 0 1 5.14 2.85Z" />
+    <circle cx="7" cy="7" r="1.85" />
+  </Icon>
+);
+
+/** The light appearance. */
+export const Sun = (p: IconProps) => (
   <Icon {...p}>
-    <circle cx="7" cy="7" r="1.9" />
-    <path d="M7 1.75v1.5M7 10.75v1.5M1.75 7h1.5M10.75 7h1.5M3.3 3.3l1.05 1.05M9.65 9.65l1.05 1.05M3.3 10.7l1.05-1.05M9.65 4.35l1.05-1.05" />
+    <circle cx="7" cy="7" r="2.5" />
+    <path d="M7 1.5v1.1M7 11.4v1.1M1.5 7h1.1M11.4 7h1.1M3.1 3.1l.8.8M10.1 10.1l.8.8M3.1 10.9l.8-.8M10.1 3.9l.8-.8" />
+  </Icon>
+);
+
+/** The dark appearance. */
+export const Moon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M11.9 8.6A5 5 0 0 1 5.4 2.1a5 5 0 1 0 6.5 6.5Z" />
+  </Icon>
+);
+
+/** The system's appearance: a screen. */
+export const Monitor = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="1.75" y="2.25" width="10.5" height="7.5" rx="1.25" />
+    <path d="M5 12h4M7 9.75V12" />
   </Icon>
 );
 
@@ -257,11 +281,6 @@ export const ArrowUpRight = (p: IconProps) => (
     <path d="M4 8 8.5 3.5M4.5 3.5h4v4" />
   </Icon>
 );
-
-/** The collaborator's mark: a small open square in its blue, like the □ of what it adopts. */
-export function CollaboratorGlyph({ size = 9 }: { size?: number }) {
-  return <span className="collab-glyph" style={{ width: size, height: size }} aria-hidden="true" />;
-}
 
 /** The status marks: ○ open, ⊙ tested, ◐ draft, □ adopted, ● proved, ■ verified. */
 export function StatusGlyph({ status, size = 7, suggested = false }: { status?: Status; size?: number; suggested?: boolean }) {

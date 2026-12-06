@@ -59,7 +59,7 @@ export function Reasoning({
           setOpen((o) => !o);
         }}
       >
-        <span className="reasoning__label">{thinking ? <Working>Thinking…</Working> : label}</span>
+        <span className="reasoning__label">{thinking ? <Working kind="thinking">Thinking…</Working> : label}</span>
         <ChevronDown size={10} />
       </button>
       <div className="reasoning__panel" aria-hidden={!open}>

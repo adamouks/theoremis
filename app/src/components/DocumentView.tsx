@@ -9,6 +9,10 @@ import { AutoTextarea } from "./AutoTextarea";
 import { BlockView, type MarginNote, type Pin } from "./Block";
 import { ExitFocus, Focus, GraphIcon, More, Plus } from "./Icons";
 import { Markdown } from "./Markdown";
+import { Button } from "./ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { Segmented } from "./ui/segmented";
+import { Tip } from "./ui/tooltip";
 
 interface Props {
   doc: Doc;
@@ -84,7 +88,6 @@ export function DocumentView({
 }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const [editingLede, setEditingLede] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [toolbar, setToolbar] = useState<{ x: number; y: number; blockId: string } | null>(null);
   const [, setTick] = useState(0);
@@ -252,120 +255,65 @@ export function DocumentView({
           <span className={`save-state save-state--${saveState}`}>
             {saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved" : "Saved"}
           </span>
-          <div className="segmented" role="tablist" aria-label="View">
-            <button type="button" role="tab" aria-selected={!texMode} className={texMode ? "" : "is-active"} onClick={() => onTexMode(false)}>
-              Rendered
-            </button>
-            <button type="button" role="tab" aria-selected={texMode} className={texMode ? "is-active" : ""} onClick={() => onTexMode(true)}>
-              TeX
-            </button>
-          </div>
+          <Segmented
+            label="View"
+            value={texMode ? "tex" : "rendered"}
+            onChange={(v) => onTexMode(v === "tex")}
+            options={[
+              { value: "rendered", label: "Rendered" },
+              { value: "tex", label: "TeX" },
+            ]}
+          />
           {focus ? (
-            <button type="button" className="header-button header-button--active" onClick={onToggleFocus} title="Show the sidebar and the collaborator again (Esc)">
-              <ExitFocus />
-              <span>Exit focus</span>
-            </button>
+            <Tip content="Show the sidebar and the collaborator again" shortcut="Esc">
+              <Button variant="secondary" size="sm" onClick={onToggleFocus}>
+                <ExitFocus />
+                Exit focus
+              </Button>
+            </Tip>
           ) : (
-            <button type="button" className="header-button" onClick={onToggleFocus} title={`Hide everything but the page (${shortcut(".")})`}>
-              <Focus />
-              <span>Focus</span>
-            </button>
+            <Tip content="Hide everything but the page" shortcut={shortcut(".")}>
+              <Button variant="ghost" size="sm" className="doc-header__focus" onClick={onToggleFocus}>
+                <Focus />
+                Focus
+              </Button>
+            </Tip>
           )}
-          <div className="menu-anchor">
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="More"
-              title="Export, print, history and more"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => {
-                setMenuOpen((o) => !o);
-                setConfirmDelete(false);
-              }}
-            >
-              <More />
-            </button>
-            {menuOpen && (
-              <div className="menu menu--right" onMouseLeave={() => setMenuOpen(false)}>
-                <button
-                  type="button"
-                  className="menu__item"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(documentAsText(doc, { statuses: false }));
-                    setMenuOpen(false);
-                  }}
-                >
-                  Copy as Markdown + LaTeX
-                </button>
-                <button
-                  type="button"
-                  className="menu__item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onEditNotation();
-                  }}
-                >
-                  Macros and references…
-                </button>
-                <button
-                  type="button"
-                  className="menu__item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onShowHistory();
-                  }}
-                >
-                  Version history…
-                </button>
-                <button
-                  type="button"
-                  className="menu__item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onShare();
-                  }}
-                >
-                  Share a copy as a file…
-                </button>
-                <div className="menu__divider" />
-                <button
-                  type="button"
-                  className="menu__item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onExport();
-                  }}
-                >
-                  Export as LaTeX…
-                  <span className="menu__hint">{shortcut("⇧E")}</span>
-                </button>
-                <button
-                  type="button"
-                  className="menu__item"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onPrint();
-                  }}
-                >
-                  Print or save as PDF…
-                  <span className="menu__hint">{shortcut("P")}</span>
-                </button>
-                <div className="menu__divider" />
-                <button
-                  type="button"
-                  className="menu__item menu__item--danger"
-                  onClick={() => {
-                    if (!confirmDelete) return setConfirmDelete(true);
-                    setMenuOpen(false);
-                    onDelete();
-                  }}
-                >
-                  {confirmDelete ? "Click again to delete" : "Delete document"}
-                </button>
-              </div>
-            )}
-          </div>
+          <DropdownMenu onOpenChange={(open) => open && setConfirmDelete(false)}>
+            <Tip content="Export, print, history and more">
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="More">
+                  <More />
+                </Button>
+              </DropdownMenuTrigger>
+            </Tip>
+            <DropdownMenuContent align="end" className="doc-menu">
+              <DropdownMenuItem onSelect={() => void navigator.clipboard.writeText(documentAsText(doc, { statuses: false }))}>Copy as Markdown + LaTeX</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onEditNotation}>Macros and references…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onShowHistory}>Version history…</DropdownMenuItem>
+              <DropdownMenuItem onSelect={onShare}>Share a copy as a file…</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onExport}>
+                Export as LaTeX…
+                <DropdownMenuShortcut>{shortcut("⇧E")}</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onPrint}>
+                Print or save as PDF…
+                <DropdownMenuShortcut>{shortcut("P")}</DropdownMenuShortcut>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={(e) => {
+                  if (confirmDelete) return onDelete();
+                  e.preventDefault();
+                  setConfirmDelete(true);
+                }}
+              >
+                {confirmDelete ? "Click again to delete" : "Delete document"}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
@@ -376,20 +324,24 @@ export function DocumentView({
           <div className="doc-row">
             <div />
             <div className="doc-head">
-              <input
-                ref={titleRef}
-                className="doc-title"
-                value={doc.title}
-                placeholder="Untitled"
-                spellCheck={false}
-                onChange={(e) => updateDoc((d) => ({ ...d, title: e.target.value }))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    setEditingLede(true);
-                  }
-                }}
-              />
+              {/* The page's heading is its title, which stays editable where it stands. */}
+              <h1 className="doc-head__title">
+                <input
+                  ref={titleRef}
+                  className="doc-title"
+                  aria-label="Title"
+                  value={doc.title}
+                  placeholder="Untitled"
+                  spellCheck={false}
+                  onChange={(e) => updateDoc((d) => ({ ...d, title: e.target.value }))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      setEditingLede(true);
+                    }
+                  }}
+                />
+              </h1>
               {displayName && <p className="doc-author">{displayName}</p>}
               <p className="doc-meta">
                 {edited}
@@ -480,14 +432,18 @@ export function DocumentView({
                 </span>
               </button>
               <span className="add-block-row__spacer" />
-              <button type="button" className="add-block__extra" title="A graph you can edit, like Desmos" onClick={() => onAddGraph(2)}>
-                <GraphIcon size={12} />
-                Graph
-              </button>
-              <button type="button" className="add-block__extra" title="A 3D graph: surfaces, curves and points" onClick={() => onAddGraph(3)}>
-                <GraphIcon size={12} />
-                3D graph
-              </button>
+              <Tip content="A graph you can edit, like Desmos">
+                <button type="button" className="add-block__extra" onClick={() => onAddGraph(2)}>
+                  <GraphIcon size={12} />
+                  Graph
+                </button>
+              </Tip>
+              <Tip content="A 3D graph: surfaces, curves and points">
+                <button type="button" className="add-block__extra" onClick={() => onAddGraph(3)}>
+                  <GraphIcon size={12} />
+                  3D graph
+                </button>
+              </Tip>
             </div>
             <div />
           </div>

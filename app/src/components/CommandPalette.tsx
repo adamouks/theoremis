@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { DocumentSummary, Project } from "../lib/types";
 import { Search, StatusGlyph } from "./Icons";
+import { Kbd } from "./ui/kbd";
+import { Modal } from "./ui/modal";
 
 export interface Command {
   id: string;
@@ -60,61 +62,58 @@ export function CommandPalette({ documents, projects, commands, onOpen, onClose 
   };
 
   return (
-    <div className="dialog-backdrop dialog-backdrop--top" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-label="Search or jump to">
-        <div className="palette__input">
-          <Search />
-          <input
-            autoFocus
-            value={query}
-            placeholder="Search documents and commands…"
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") onClose();
-              else if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setActive((i) => Math.min(i + 1, items.length - 1));
-              } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                setActive((i) => Math.max(i - 1, 0));
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                choose(items[active]);
-              }
-            }}
-          />
-        </div>
-        <div className="palette__list" ref={list}>
-          {items.length === 0 && <p className="palette__empty">Nothing matches “{query}”.</p>}
-          {items.map((item, index) => (
-            <Fragment key={item.kind === "doc" ? item.doc.id : item.command.id}>
-              {(index === 0 || items[index - 1].kind !== item.kind) && (
-                <div className="palette__group">{item.kind === "doc" ? "Documents" : "Commands"}</div>
-              )}
-              <button
-                type="button"
-                data-index={index}
-                className={`palette__item${index === active ? " is-active" : ""}`}
-                onMouseEnter={() => setActive(index)}
-                onClick={() => choose(item)}
-              >
-                {item.kind === "doc" ? (
-                  <>
-                    <StatusGlyph status={item.doc.status ?? "open"} size={8} />
-                    <span className="palette__label">{item.doc.title || "Untitled"}</span>
-                    <span className="palette__hint">{item.project}</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="palette__label">{item.command.label}</span>
-                    {item.command.hint && <kbd>{item.command.hint}</kbd>}
-                  </>
-                )}
-              </button>
-            </Fragment>
-          ))}
-        </div>
+    <Modal onClose={onClose} title="Search or jump to" overlayClassName="dialog-backdrop--top" className="palette">
+      <div className="palette__input">
+        <Search />
+        <input
+          autoFocus
+          value={query}
+          placeholder="Search documents and commands…"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setActive((i) => Math.min(i + 1, items.length - 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setActive((i) => Math.max(i - 1, 0));
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              choose(items[active]);
+            }
+          }}
+        />
       </div>
-    </div>
+      <div className="palette__list" ref={list}>
+        {items.length === 0 && <p className="palette__empty">Nothing matches “{query}”.</p>}
+        {items.map((item, index) => (
+          <Fragment key={item.kind === "doc" ? item.doc.id : item.command.id}>
+            {(index === 0 || items[index - 1].kind !== item.kind) && (
+              <div className="palette__group">{item.kind === "doc" ? "Documents" : "Commands"}</div>
+            )}
+            <button
+              type="button"
+              data-index={index}
+              className={`palette__item${index === active ? " is-active" : ""}`}
+              onMouseEnter={() => setActive(index)}
+              onClick={() => choose(item)}
+            >
+              {item.kind === "doc" ? (
+                <>
+                  <StatusGlyph status={item.doc.status ?? "open"} size={8} />
+                  <span className="palette__label">{item.doc.title || "Untitled"}</span>
+                  <span className="palette__hint">{item.project}</span>
+                </>
+              ) : (
+                <>
+                  <span className="palette__label">{item.command.label}</span>
+                  {item.command.hint && <Kbd>{item.command.hint}</Kbd>}
+                </>
+              )}
+            </button>
+          </Fragment>
+        ))}
+      </div>
+    </Modal>
   );
 }

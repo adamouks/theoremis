@@ -7,9 +7,10 @@ import { effortLabel } from "../../lib/effort";
 import type { AgentStep, Doc, Paper, SeminarMember, SeminarRun } from "../../lib/types";
 import { ChevronDown, Retry } from "../Icons";
 import { Markdown, type CodeFooter } from "../Markdown";
+import { AgentAvatar } from "./AgentAvatar";
 import { elapsed, StepRow, WORKING } from "./AgentTimeline";
 import { ToolContext } from "./ToolViews";
-import { Working } from "./Working";
+import { toolWork, Working } from "./Working";
 
 /** How many colours members are told apart by (`--member-1` … in styles.css), in the order the chair convened them. */
 const MEMBER_COLOURS = 4;
@@ -68,19 +69,19 @@ export function SeminarView({
       <div className={`agent seminar${run.undone ? " is-undone" : ""}`}>
         {run.status === "convening" && streaming && (
           <div className="agent-working">
-            <Working>Convening a seminar with {model ?? "the model"}…</Working>
+            <Working kind="convening">Convening a seminar with {model ?? "the model"}…</Working>
           </div>
         )}
         {members > 0 && (
           <ol className="seminar-members" aria-label="The seminar">
             {run.members.map((member, i) => (
-              <MemberCard key={member.id} member={member} tint={`var(--member-${(i % MEMBER_COLOURS) + 1})`} doc={doc} onShowBlock={onShowBlock} />
+              <MemberCard key={member.id} member={member} index={i} live={streaming} doc={doc} onShowBlock={onShowBlock} />
             ))}
           </ol>
         )}
         {run.status === "summing" && streaming && !summary && (
           <div className="agent-working">
-            <Working>Summing up the seminar…</Working>
+            <Working kind="summing">Summing up the seminar…</Working>
           </div>
         )}
         {summary && (
@@ -123,9 +124,24 @@ export function SeminarView({
   );
 }
 
-function MemberCard({ member, tint, doc, onShowBlock }: { member: SeminarMember; tint: string; doc: Doc; onShowBlock: (blockId: string) => void }) {
+function MemberCard({
+  member,
+  index,
+  live,
+  doc,
+  onShowBlock,
+}: {
+  member: SeminarMember;
+  /** Its place in the order the chair convened them, which gives it its colour. */
+  index: number;
+  /** Whether the seminar is still running. */
+  live: boolean;
+  doc: Doc;
+  onShowBlock: (blockId: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const working = member.status === "working";
+  const tint = `var(--member-${(index % MEMBER_COLOURS) + 1})`;
   const tools = member.steps.filter((s): s is Extract<AgentStep, { kind: "tool" }> => s.kind === "tool");
   const pending = pendingTool(member.steps);
   const last = member.steps[member.steps.length - 1];
@@ -134,7 +150,8 @@ function MemberCard({ member, tint, doc, onShowBlock }: { member: SeminarMember;
 
   return (
     <li className={`seminar-member is-${member.status}`} style={{ ["--tint" as string]: tint }}>
-      <span className="seminar-member__mark" aria-hidden="true" />
+      {/* Hops while it works, looks about while it waits its turn, and holds still once done. */}
+      <AgentAvatar agent={{ kind: "member", role: member.role, index }} size={26} working={working && live} still={!live || member.status !== "waiting"} />
       <div className="seminar-member__main">
         <div className="seminar-member__head">
           <span className="seminar-member__role">{member.role}</span>
@@ -147,7 +164,9 @@ function MemberCard({ member, tint, doc, onShowBlock }: { member: SeminarMember;
         <p className="seminar-member__objective">{member.objective}</p>
         {working && (
           <div className="seminar-member__now" aria-live="polite">
-            <Working>{pending ? `${WORKING[pending.name] ?? "Working"}…` : last?.kind === "text" ? "Writing to the chair…" : "Thinking…"}</Working>
+            <Working kind={pending ? toolWork(pending.name) : last?.kind === "text" ? "working" : "thinking"}>
+              {pending ? `${WORKING[pending.name] ?? "Working"}…` : last?.kind === "text" ? "Writing to the chair…" : "Thinking…"}
+            </Working>
           </div>
         )}
         {member.report && done && (

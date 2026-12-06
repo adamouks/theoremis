@@ -8,6 +8,8 @@ import { numberBlocks } from "../lib/doc";
 import { timeAgo } from "../lib/text";
 import type { Doc, Version } from "../lib/types";
 import { Close } from "./Icons";
+import { Button } from "./ui/button";
+import { Modal, ModalTitle } from "./ui/modal";
 import { Markdown } from "./Markdown";
 
 function when(at: number): string {
@@ -52,78 +54,74 @@ export function HistoryDialog({ doc, onRestore, onClose }: { doc: Doc; onRestore
   const same = !!preview && preview.title === doc.title && preview.lede === doc.lede && JSON.stringify(preview.blocks) === JSON.stringify(doc.blocks);
 
   return (
-    <div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog history-dialog" role="dialog" aria-labelledby="history-title">
-        <header className="dialog__head">
-          <h2 id="history-title">Version history</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
-            <Close size={12} />
-          </button>
-        </header>
-        <div className="history">
-          <ol className="history__list" aria-label="Versions">
-            {versions?.length === 0 && <li className="history__empty">No versions yet. One is kept every ten minutes or so while you write, and before the collaborator works on the document.</li>}
-            {versions?.map((v) => (
-              <li key={v.id}>
-                <button type="button" className={`history__item${v.id === selected ? " is-on" : ""}`} onClick={() => setSelected(v.id)}>
-                  <span className="history__when">{when(v.at)}</span>
-                  {v.label && <span className="history__label">{v.label}</span>}
-                  <span className="history__meta">
-                    {timeAgo(v.at)}, {v.words.toLocaleString()} {v.words === 1 ? "word" : "words"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-          <div className="history__preview">
-            {preview ? (
-              <article>
-                <h3 className="history__title">{preview.title.trim() || "Untitled"}</h3>
-                {preview.lede.trim() && (
-                  <div className="history__lede">
-                    <Markdown text={preview.lede} variant="doc" />
-                  </div>
-                )}
-                {shown.map((n) => (
-                  <div key={n.block.id} className="history__block">
-                    <Markdown text={n.text} variant="doc" normalized />
-                  </div>
-                ))}
-              </article>
-            ) : (
-              versions?.length !== 0 && <p className="history__empty">{error ?? "Loading…"}</p>
-            )}
-          </div>
+    <Modal onClose={onClose} className="dialog history-dialog">
+      <header className="dialog__head">
+        <ModalTitle>Version history</ModalTitle>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
+          <Close size={12} />
+        </Button>
+      </header>
+      <div className="history">
+        <ol className="history__list" aria-label="Versions">
+          {versions?.length === 0 && <li className="history__empty">No versions yet. One is kept every ten minutes or so while you write, and before the collaborator works on the document.</li>}
+          {versions?.map((v) => (
+            <li key={v.id}>
+              <button type="button" className={`history__item${v.id === selected ? " is-on" : ""}`} onClick={() => setSelected(v.id)}>
+                <span className="history__when">{when(v.at)}</span>
+                {v.label && <span className="history__label">{v.label}</span>}
+                <span className="history__meta">
+                  {timeAgo(v.at)}, {v.words.toLocaleString()} {v.words === 1 ? "word" : "words"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <div className="history__preview">
+          {preview ? (
+            <article>
+              <h3 className="history__title">{preview.title.trim() || "Untitled"}</h3>
+              {preview.lede.trim() && (
+                <div className="history__lede">
+                  <Markdown text={preview.lede} variant="doc" />
+                </div>
+              )}
+              {shown.map((n) => (
+                <div key={n.block.id} className="history__block">
+                  <Markdown text={n.text} variant="doc" normalized />
+                </div>
+              ))}
+            </article>
+          ) : (
+            versions?.length !== 0 && <p className="history__empty">{error ?? "Loading…"}</p>
+          )}
         </div>
-        {error && preview && (
-          <p className="dialog__error" role="alert">
-            {error}
-          </p>
-        )}
-        <footer className="dialog__foot history__foot">
-          <span className="history__note">{same ? "This version is the same as the document now." : "Restoring keeps the current document as a version too. Conversations with the collaborator stay as they are."}</span>
-          <button type="button" className="text-button" onClick={onClose}>
-            Close
-          </button>
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={!preview || !version || same || restoring}
-            onClick={async () => {
-              if (!preview || !version) return;
-              setRestoring(true);
-              try {
-                await onRestore(preview, version.at);
-              } catch (err) {
-                setError(errorMessage(err));
-                setRestoring(false);
-              }
-            }}
-          >
-            {restoring ? "Restoring…" : "Restore this version"}
-          </button>
-        </footer>
       </div>
-    </div>
+      {error && preview && (
+        <p className="dialog__error" role="alert">
+          {error}
+        </p>
+      )}
+      <footer className="dialog__foot history__foot">
+        <span className="history__note">{same ? "This version is the same as the document now." : "Restoring keeps the current document as a version too. Conversations with the collaborator stay as they are."}</span>
+        <Button variant="outline" onClick={onClose}>
+          Close
+        </Button>
+        <Button
+          disabled={!preview || !version || same || restoring}
+          onClick={async () => {
+            if (!preview || !version) return;
+            setRestoring(true);
+            try {
+              await onRestore(preview, version.at);
+            } catch (err) {
+              setError(errorMessage(err));
+              setRestoring(false);
+            }
+          }}
+        >
+          {restoring ? "Restoring…" : "Restore this version"}
+        </Button>
+      </footer>
+    </Modal>
   );
 }

@@ -4,6 +4,8 @@ import { readImports, type ImportSource } from "../lib/sources";
 import { PROVIDER_LABELS, readsImages, type ModelRef, type ProviderStatus } from "../lib/types";
 import type { ImportPlan } from "../lib/useImport";
 import { Close } from "./Icons";
+import { Button } from "./ui/button";
+import { Modal, ModalTitle } from "./ui/modal";
 import { ModelPicker } from "./ModelPicker";
 
 interface Props {
@@ -74,12 +76,6 @@ export function ImportDialog({
     };
   }, [files]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const info = useMemo(
     () => providers.flatMap((p) => p.models).find((m) => model && m.provider === model.provider && m.id === model.model) ?? null,
     [providers, model],
@@ -122,38 +118,41 @@ export function ImportDialog({
       : "Import";
 
   return (
-    <div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="dialog import-dialog" onSubmit={submit} aria-labelledby="import-title">
+    <Modal onClose={onClose} className="dialog import-dialog">
+      <form className="dialog__form" onSubmit={submit}>
         <header className="dialog__head">
-          <h2 id="import-title">Import</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+          <ModalTitle>Import</ModalTitle>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
             <Close size={12} />
-          </button>
+          </Button>
         </header>
 
         <div className="dialog__body">
-          <section className="settings-section">
-            <ul className="import-files">
-              {!sources && !error && <li className="import-files__item is-loading">Reading {files.length === 1 ? files[0].name : `${files.length} files`}…</li>}
-              {sources?.map((source) => (
-                <li key={source.name} className="import-files__item">
-                  <span className="import-files__name">{source.name}</span>
-                  <span className="import-files__kind">{describe(source)}</span>
-                </li>
-              ))}
-              {skipped.map((name) => (
-                <li key={name} className="import-files__item is-skipped">
-                  <span className="import-files__name">{name}</span>
-                  <span className="import-files__kind">Can’t be read</span>
-                </li>
-              ))}
-            </ul>
-            {sources?.length === 0 && !error && (
-              <p className="import-note">
-                None of these files can be imported. Theoremis reads PDFs, images, LaTeX, Markdown, Word documents, notebooks, tables and code.
-              </p>
-            )}
-          </section>
+          {/* When reading failed outright the error below says so; an empty list would only leave a rule. */}
+          {!(error && !sources && skipped.length === 0) && (
+            <section className="settings-section">
+              <ul className="import-files">
+                {!sources && !error && <li className="import-files__item is-loading">Reading {files.length === 1 ? files[0].name : `${files.length} files`}…</li>}
+                {sources?.map((source) => (
+                  <li key={source.name} className="import-files__item">
+                    <span className="import-files__name">{source.name}</span>
+                    <span className="import-files__kind">{describe(source)}</span>
+                  </li>
+                ))}
+                {skipped.map((name) => (
+                  <li key={name} className="import-files__item is-skipped">
+                    <span className="import-files__name">{name}</span>
+                    <span className="import-files__kind">Can’t be read</span>
+                  </li>
+                ))}
+              </ul>
+              {sources?.length === 0 && !error && (
+                <p className="import-note">
+                  None of these files can be imported. Theoremis reads PDFs, images, LaTeX, Markdown, Word documents, notebooks, tables and code.
+                </p>
+              )}
+            </section>
+          )}
 
           {openDocument && !multiple && (
             <section className="settings-section">
@@ -254,14 +253,14 @@ export function ImportDialog({
         </div>
 
         <footer className="dialog__foot">
-          <button type="button" className="text-button" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="button button--primary" disabled={!sources?.length || (useModel && transcribable && !hasModel)}>
+          </Button>
+          <Button type="submit" disabled={!sources?.length || (useModel && transcribable && !hasModel)}>
             {action}
-          </button>
+          </Button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }

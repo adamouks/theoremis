@@ -4,7 +4,9 @@ import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "@fontsource-variable/atkinson-hyperlegible-next/wght-italic.css";
 import "katex/dist/katex.min.css";
 import "./styles.css";
+import "./ui.css";
 import App from "./App";
+import { TooltipProvider } from "./components/ui/tooltip";
 
 // The interface needs the desktop app's backend; opened in a plain browser, say so instead of
 // failing on the first call to it.
@@ -23,5 +25,7 @@ function DesktopOnly() {
 }
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>{inDesktopApp ? <App /> : <DesktopOnly />}</React.StrictMode>,
+  <React.StrictMode>
+    <TooltipProvider>{inDesktopApp ? <App /> : <DesktopOnly />}</TooltipProvider>
+  </React.StrictMode>,
 );

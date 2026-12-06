@@ -52,7 +52,7 @@ export function Welcome(props: Props) {
   return (
     <div className="welcome">
       <div className="welcome__chrome" data-tauri-drag-region />
-      <div className="welcome__inner">
+      <main className="welcome__inner">
         <header className="welcome__head">
           <span className="welcome__brand">
             <span className="wordmark">Theoremis</span>
@@ -221,7 +221,7 @@ export function Welcome(props: Props) {
             </button>
           )}
         </footer>
-      </div>
+      </main>
     </div>
   );
 }

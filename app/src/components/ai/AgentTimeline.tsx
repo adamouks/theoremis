@@ -8,7 +8,7 @@ import type { AgentRun, AgentStep, Doc, Paper } from "../../lib/types";
 import { Check, ChevronDown, Retry } from "../Icons";
 import { Markdown, type CodeFooter } from "../Markdown";
 import { ToolContext, ToolView } from "./ToolViews";
-import { Working } from "./Working";
+import { StepOrb, toolWork, Working } from "./Working";
 
 /** What a tool is doing while it runs. */
 export const WORKING: Record<string, string> = {
@@ -85,7 +85,7 @@ export function AgentTimeline({
       <div className={`agent${run.undone ? " is-undone" : ""}`}>
         {streaming && !last && (
           <div className="agent-working">
-            <Working>Working with {model ?? "the model"}…</Working>
+            <Working kind="working">Working with {model ?? "the model"}…</Working>
           </div>
         )}
         {groups.map((group, g) =>
@@ -99,7 +99,7 @@ export function AgentTimeline({
               {deciding && g === groups.length - 1 && (
                 <li className="agent-step is-pending is-thinking">
                   <div className="agent-step__node">
-                    <span className="spinner" aria-hidden="true" />
+                    <StepOrb kind="thinking" />
                   </div>
                   <div className="agent-step__main">
                     <span className="agent-step__label" role="status">
@@ -158,7 +158,7 @@ export function StepRow({ step, doc, onShowBlock }: { step: ToolStep; doc: Doc; 
     <li className={`agent-step ${state}`}>
       <div className="agent-step__node">
         {step.pending ? (
-          <span className="spinner" aria-hidden="true" />
+          <StepOrb kind={toolWork(step.name)} />
         ) : (
           <span className="agent-step__mark" aria-hidden="true">
             {step.ok ? <Check /> : "!"}

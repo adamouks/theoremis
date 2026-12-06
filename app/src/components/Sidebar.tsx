@@ -4,6 +4,10 @@ import type { DocumentSummary, Project } from "../lib/types";
 import type { UpdateStatus } from "../lib/useUpdates";
 import { ChevronDown, ChevronRight, Gear, ImportFile, Plus, Search, StatusGlyph, Trash } from "./Icons";
 import { STATUS_INFO } from "../lib/doc";
+import { ThemeSwitch } from "./ThemeSwitch";
+import { Button } from "./ui/button";
+import { Kbd } from "./ui/kbd";
+import { Tip } from "./ui/tooltip";
 
 interface Props {
   projects: Project[];
@@ -48,41 +52,39 @@ export function Sidebar({
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" aria-label="Sidebar">
       <div className={`sidebar__chrome${showWindowControlsSpace ? "" : " sidebar__chrome--compact"}`} data-tauri-drag-region />
       <div className="sidebar__brand" data-tauri-drag-region>
         <span className="wordmark">Theoremis</span>
       </div>
 
       <div className="sidebar__nav">
-        <button type="button" className="sidebar__search" onClick={onSearch} title={`Search documents and commands (${shortcut("K")})`}>
+        <button type="button" className="sidebar__search" onClick={onSearch}>
           <Search />
           <span>Search</span>
-          <kbd>{shortcut("K")}</kbd>
+          <Kbd>{shortcut("K")}</Kbd>
         </button>
         <button type="button" className="sidebar__row" onClick={() => onNewDocument()}>
           <Plus size={14} />
           <span className="sidebar__label">New document</span>
-          <kbd>{shortcut("N")}</kbd>
+          <Kbd>{shortcut("N")}</Kbd>
         </button>
-        <button type="button" className="sidebar__row" onClick={onImport} title="Import a paper, photos of notes, LaTeX, Markdown or Word">
-          <ImportFile size={14} />
-          <span className="sidebar__label">Import</span>
-          <kbd>{shortcut("O")}</kbd>
-        </button>
+        <Tip content="Import a paper, photos of notes, LaTeX, Markdown or Word" side="right">
+          <button type="button" className="sidebar__row" onClick={onImport}>
+            <ImportFile size={14} />
+            <span className="sidebar__label">Import</span>
+            <Kbd>{shortcut("O")}</Kbd>
+          </button>
+        </Tip>
       </div>
 
       <div className="sidebar__section">
         <span>Projects</span>
-        <button
-          type="button"
-          className="icon-button icon-button--tiny"
-          title="New project"
-          aria-label="New project"
-          onClick={async () => setRenaming((await onNewProject()).id)}
-        >
-          <Plus />
-        </button>
+        <Tip content="New project">
+          <Button variant="ghost" size="icon-xs" aria-label="New project" onClick={async () => setRenaming((await onNewProject()).id)}>
+            <Plus />
+          </Button>
+        </Tip>
       </div>
 
       <nav className="tree" aria-label="Projects">
@@ -143,30 +145,32 @@ export function Sidebar({
                   </button>
                 ) : (
                   <span className="tree__actions">
-                    <button
-                      type="button"
-                      className="icon-button icon-button--tiny"
-                      title="New document"
-                      aria-label={`New document in ${project.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onNewDocument(project.id);
-                      }}
-                    >
-                      <Plus />
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-button icon-button--tiny"
-                      title="Delete project"
-                      aria-label={`Delete ${project.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setConfirmDelete(project.id);
-                      }}
-                    >
-                      <Trash />
-                    </button>
+                    <Tip content="New document">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`New document in ${project.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onNewDocument(project.id);
+                        }}
+                      >
+                        <Plus />
+                      </Button>
+                    </Tip>
+                    <Tip content="Delete project">
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Delete ${project.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmDelete(project.id);
+                        }}
+                      >
+                        <Trash />
+                      </Button>
+                    </Tip>
                   </span>
                 )}
                 <span className="tree__count">{docs.length}</span>
@@ -216,11 +220,17 @@ export function Sidebar({
             <span className="sidebar__label">{update.kind === "installing" ? "Updating…" : `Restart to update to ${update.version}`}</span>
           </button>
         )}
-        <button type="button" className="sidebar__row sidebar__row--user" onClick={onSettings} title={`Settings (${shortcut(",")})`}>
-          {displayName && <span className="avatar">{initials(displayName)}</span>}
-          <span className="sidebar__label">{displayName || "Settings"}</span>
-          <Gear />
-        </button>
+        <div className="sidebar__account">
+          <Tip content="Settings" shortcut={shortcut(",")} side="top" align="start">
+            <button type="button" className="sidebar__row sidebar__row--user" onClick={onSettings} aria-label={displayName ? `Settings for ${displayName}` : "Settings"}>
+              {/* Initials drawn by CSS, so the button is named by what it says, not by the badge. */}
+              {displayName && <span className="avatar" data-initials={initials(displayName)} aria-hidden="true" />}
+              <span className="sidebar__label">{displayName || "Settings"}</span>
+              <Gear />
+            </button>
+          </Tip>
+          <ThemeSwitch shortcut={shortcut("⇧D")} />
+        </div>
       </div>
     </aside>
   );

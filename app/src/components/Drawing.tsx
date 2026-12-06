@@ -5,6 +5,7 @@
 import { createContext, useContext, useMemo, useState } from "react";
 import { checkDrawing, drawingUrl, isComplete, prepareDrawing } from "../lib/drawing";
 import { Check, Copy } from "./Icons";
+import { Working } from "./ai/Working";
 
 /** Whether the text around is still being written, as a reply is while it streams. */
 export const LiveContext = createContext(false);
@@ -21,8 +22,7 @@ export function DrawingFence({ code }: { code: string }) {
   if (!drawing && live && !isComplete(code)) {
     return (
       <div className="drawing drawing--pending">
-        <span className="spinner" aria-hidden="true" />
-        <span role="status">Drawing…</span>
+        <Working kind="working">Drawing…</Working>
       </div>
     );
   }

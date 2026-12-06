@@ -28,23 +28,23 @@ export interface Theme3D {
 
 /** The box on screen in the dark appearance. */
 export const SCREEN_3D_DARK: Theme3D = {
-  edges: 0x6b6e80,
+  edges: 0x737373,
   edgeOpacity: 0.45,
-  gridCenter: 0x5a5d6e,
-  grid: 0x3a3c48,
+  gridCenter: 0x5c5c5c,
+  grid: 0x333333,
   gridOpacity: 0.55,
-  axis: 0xc8cad4,
+  axis: 0xd4d4d4,
   line: (c) => c,
 };
 
 /** The box on screen in the light appearance, close to how it prints. */
 export const SCREEN_3D_LIGHT: Theme3D = {
-  edges: 0x5b6070,
+  edges: 0x5c5c5c,
   edgeOpacity: 0.5,
-  gridCenter: 0xa3a8b4,
-  grid: 0xd5d9e0,
+  gridCenter: 0xa3a3a3,
+  grid: 0xd9d9d9,
   gridOpacity: 0.9,
-  axis: 0x3e444d,
+  axis: 0x404040,
   line: (c) => c,
 };
 

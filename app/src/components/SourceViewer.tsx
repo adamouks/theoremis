@@ -4,6 +4,8 @@ import { releaseCanvas } from "../lib/media";
 import type { PdfFile } from "../lib/pdf";
 import type { Doc } from "../lib/types";
 import { ChevronDown, Close } from "./Icons";
+import { Button } from "./ui/button";
+import { Modal, ModalTitle } from "./ui/modal";
 
 interface Props {
   doc: Doc;
@@ -67,44 +69,41 @@ export function SourceViewer({ doc, page: initial, onClose }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight" || e.key === "PageDown") setPage((p) => Math.min(pages, p + 1));
+      if (e.key === "ArrowRight" || e.key === "PageDown") setPage((p) => Math.min(pages, p + 1));
       else if (e.key === "ArrowLeft" || e.key === "PageUp") setPage((p) => Math.max(1, p - 1));
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, pages]);
+  }, [pages]);
 
   return (
-    <div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="source-viewer" role="dialog" aria-label="Original">
-        <header className="dialog__head">
-          <h2>{origin.names[origin.kind === "images" ? page - 1 : 0] ?? "Original"}</h2>
-          <div className="source-viewer__nav">
-            <button type="button" className="icon-button source-viewer__prev" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              <ChevronDown size={10} />
-            </button>
-            <span>
-              {origin.kind === "pdf" ? "Page" : "Image"} {page} of {pages}
-            </span>
-            <button type="button" className="icon-button source-viewer__next" aria-label="Next page" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-              <ChevronDown size={10} />
-            </button>
-          </div>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
-            <Close size={12} />
-          </button>
-        </header>
-        <div className={`source-viewer__body${rendering ? " is-rendering" : ""}`}>
-          {error ? (
-            <p className="dialog__error">{error}</p>
-          ) : origin.kind === "images" ? (
-            <img className="source-viewer__page" src={assetUrl(doc.id, origin.files[page - 1])} alt={origin.names[page - 1] ?? ""} />
-          ) : (
-            <div ref={host} className="source-viewer__host" />
-          )}
+    <Modal onClose={onClose} className="source-viewer">
+      <header className="dialog__head">
+        <ModalTitle>{origin.names[origin.kind === "images" ? page - 1 : 0] ?? "Original"}</ModalTitle>
+        <div className="source-viewer__nav">
+          <Button variant="ghost" size="icon-sm" className="source-viewer__prev" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            <ChevronDown size={10} />
+          </Button>
+          <span>
+            {origin.kind === "pdf" ? "Page" : "Image"} {page} of {pages}
+          </span>
+          <Button variant="ghost" size="icon-sm" className="source-viewer__next" aria-label="Next page" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
+            <ChevronDown size={10} />
+          </Button>
         </div>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
+          <Close size={12} />
+        </Button>
+      </header>
+      <div className={`source-viewer__body${rendering ? " is-rendering" : ""}`}>
+        {error ? (
+          <p className="dialog__error">{error}</p>
+        ) : origin.kind === "images" ? (
+          <img className="source-viewer__page" src={assetUrl(doc.id, origin.files[page - 1])} alt={origin.names[page - 1] ?? ""} />
+        ) : (
+          <div ref={host} className="source-viewer__host" />
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }

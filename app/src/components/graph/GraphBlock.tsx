@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { evaluateScope, parseGraph, replaceLine, setOption, sliderLine, viewLine, type Dim, type Item } from "../../lib/graph/spec";
 import type { Window2D } from "../../lib/graph/plot2d";
 import { useDark } from "../../lib/useColorScheme";
 import { Close, Expand, Fit, Minus, Orbit, Plus } from "../Icons";
+import { Modal } from "../ui/modal";
+import { Tip } from "../ui/tooltip";
 import { ExpressionList } from "./ExpressionList";
 import { Graph2D, itemColor, onPlane, type GraphHandle } from "./Graph2D";
 
@@ -87,33 +88,44 @@ export function GraphBlock({ code, dim, editable, compact, folded = false, onCha
         )}
         <div className="graph__tools">
           {dim === 3 && (
-            <button type="button" className="graph__tool" title="Turn the view" aria-label="Turn the view" onClick={() => graph.current?.rotate?.()}>
-              <Orbit />
-            </button>
+            <Tip content="Turn the view" side="left">
+              <button type="button" className="graph__tool" aria-label="Turn the view" onClick={() => graph.current?.rotate?.()}>
+                <Orbit />
+              </button>
+            </Tip>
           )}
-          <button type="button" className="graph__tool" title="Zoom in" aria-label="Zoom in" onClick={() => graph.current?.zoom(dim === 2 ? 0.6 : 0.8)}>
-            <Plus />
-          </button>
-          <button type="button" className="graph__tool" title="Zoom out" aria-label="Zoom out" onClick={() => graph.current?.zoom(dim === 2 ? 1 / 0.6 : 1.25)}>
-            <Minus />
-          </button>
-          <button
-            type="button"
-            className="graph__tool"
-            title={dim === 2 ? "Back to the original window" : "Back to the original view"}
-            aria-label={dim === 2 ? "Back to the original window" : "Back to the original view"}
-            onClick={() => graph.current?.reset()}
-          >
-            <Fit />
-          </button>
+          <Tip content="Zoom in" side="left">
+            <button type="button" className="graph__tool" aria-label="Zoom in" onClick={() => graph.current?.zoom(dim === 2 ? 0.6 : 0.8)}>
+              <Plus />
+            </button>
+          </Tip>
+          <Tip content="Zoom out" side="left">
+            <button type="button" className="graph__tool" aria-label="Zoom out" onClick={() => graph.current?.zoom(dim === 2 ? 1 / 0.6 : 1.25)}>
+              <Minus />
+            </button>
+          </Tip>
+          <Tip content={dim === 2 ? "Back to the original window" : "Back to the original view"} side="left">
+            <button
+              type="button"
+              className="graph__tool"
+              aria-label={dim === 2 ? "Back to the original window" : "Back to the original view"}
+              onClick={() => graph.current?.reset()}
+            >
+              <Fit />
+            </button>
+          </Tip>
           {editable && moved && dim === 2 && (
-            <button type="button" className="graph__tool graph__tool--text" title="Save this window in the graph" onClick={keepView}>
-              Keep view
-            </button>
+            <Tip content="Save this window in the graph" side="left">
+              <button type="button" className="graph__tool graph__tool--text" onClick={keepView}>
+                Keep view
+              </button>
+            </Tip>
           )}
-          <button type="button" className="graph__tool" title={wide ? "Close" : "Open large"} aria-label={wide ? "Close" : "Open large"} onClick={() => setExpanded((e) => !e)}>
-            {wide ? <Close size={10} /> : <Expand />}
-          </button>
+          <Tip content={wide ? "Close" : "Open large"} side="left">
+            <button type="button" className="graph__tool" aria-label={wide ? "Close" : "Open large"} onClick={() => setExpanded((e) => !e)}>
+              {wide ? <Close size={10} /> : <Expand />}
+            </button>
+          </Tip>
         </div>
       </div>
       {(listOpen || wide) && (drawable > 0 || editable) && (
@@ -140,15 +152,11 @@ export function GraphBlock({ code, dim, editable, compact, folded = false, onCha
   return (
     <>
       {body(false)}
-      {expanded &&
-        createPortal(
-          <div className="dialog-backdrop graph-modal" onPointerDown={(e) => e.target === e.currentTarget && setExpanded(false)}>
-            <div className="graph-modal__panel" onKeyDown={(e) => e.key === "Escape" && setExpanded(false)}>
-              {body(true)}
-            </div>
-          </div>,
-          document.body,
-        )}
+      {expanded && (
+        <Modal onClose={() => setExpanded(false)} title="Graph, large" overlayClassName="graph-modal" className="graph-modal__panel">
+          {body(true)}
+        </Modal>
+      )}
     </>
   );
 }

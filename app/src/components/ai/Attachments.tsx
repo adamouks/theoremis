@@ -3,11 +3,12 @@
 // preview of what the model is given: the picture, a PDF's pages, or a file's text.
 
 import { useContext, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { assetUrl } from "../../lib/api";
 import type { Attachment } from "../../lib/types";
 import { ChevronLeft, ChevronRight, Close, FileText, Picture } from "../Icons";
 import { MediaContext } from "../Markdown";
+import { Button } from "../ui/button";
+import { Modal } from "../ui/modal";
 
 /** A file as its tile shows it, while it is read or once it has been. */
 export interface AttachedFile {
@@ -131,40 +132,15 @@ export function SentAttachments({ attachments }: { attachments: Attachment[] }) 
 function AttachmentPreview({ file, onClose }: { file: AttachedFile; onClose: () => void }) {
   const [page, setPage] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  const frame = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const count = file.images.length;
-  const close = useRef(onClose);
-  close.current = onClose;
 
-  // Focus stays in the preview while it is open, and goes back where it was after.
+  // Arrow keys turn the pages. Escape, focus and the page behind are the dialog's (ui/modal).
   useEffect(() => {
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    frame.current?.querySelector<HTMLElement>(".preview__close")?.focus();
-    return () => before?.focus();
-  }, []);
-
-  useEffect(() => {
+    if (count < 2) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        close.current();
-      } else if (e.key === "ArrowRight" && count > 1) {
-        setPage((p) => Math.min(count - 1, p + 1));
-      } else if (e.key === "ArrowLeft" && count > 1) {
-        setPage((p) => Math.max(0, p - 1));
-      } else if (e.key === "Tab" && frame.current) {
-        const stops = [...frame.current.querySelectorAll<HTMLElement>("button:not(:disabled), [tabindex='0']")];
-        const first = stops[0];
-        const last = stops[stops.length - 1];
-        const inside = frame.current.contains(document.activeElement);
-        if (e.shiftKey && (!inside || document.activeElement === first)) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
-          e.preventDefault();
-          first?.focus();
-        }
-      }
+      if (e.key === "ArrowRight") setPage((p) => Math.min(count - 1, p + 1));
+      else if (e.key === "ArrowLeft") setPage((p) => Math.max(0, p - 1));
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -173,45 +149,51 @@ function AttachmentPreview({ file, onClose }: { file: AttachedFile; onClose: () 
   const meta =
     file.kind === "pdf" && file.pages && file.pages > count ? `${file.pages} pages, the first ${count} shown` : file.picture ? "" : describe(file);
 
-  return createPortal(
-    <div className="dialog-backdrop preview" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={frame} className={`preview__frame${count ? "" : " preview__frame--text"}`} role="dialog" aria-modal="true" aria-label={`Preview of ${file.name}`}>
-        {count > 0 ? (
-          <img
-            className={`preview__image${loaded ? " is-loaded" : ""}`}
-            src={file.images[page]}
-            alt={count > 1 ? `${file.name}, page ${page + 1}` : file.name}
-            onLoad={() => setLoaded(true)}
-          />
-        ) : (
-          <pre className="preview__text" tabIndex={0}>
-            {file.text}
-          </pre>
-        )}
-        <div className="preview__bar">
-          <span className="preview__name" title={file.name}>
-            {file.name}
-          </span>
-          {meta && <span className="preview__meta">{meta}</span>}
-          {count > 1 && (
-            <span className="preview__pager">
-              <button type="button" className="icon-button" aria-label="Previous page" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-                <ChevronLeft />
-              </button>
-              <span aria-live="polite">
-                Page {page + 1} of {count}
-              </span>
-              <button type="button" className="icon-button" aria-label="Next page" disabled={page === count - 1} onClick={() => setPage((p) => p + 1)}>
-                <ChevronRight />
-              </button>
+  return (
+    <Modal
+      onClose={onClose}
+      title={`Preview of ${file.name}`}
+      overlayClassName="preview"
+      className={`preview__frame${count ? "" : " preview__frame--text"}`}
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        closeButton.current?.focus();
+      }}
+    >
+      {count > 0 ? (
+        <img
+          className={`preview__image${loaded ? " is-loaded" : ""}`}
+          src={file.images[page]}
+          alt={count > 1 ? `${file.name}, page ${page + 1}` : file.name}
+          onLoad={() => setLoaded(true)}
+        />
+      ) : (
+        <pre className="preview__text" tabIndex={0}>
+          {file.text}
+        </pre>
+      )}
+      <div className="preview__bar">
+        <span className="preview__name" title={file.name}>
+          {file.name}
+        </span>
+        {meta && <span className="preview__meta">{meta}</span>}
+        {count > 1 && (
+          <span className="preview__pager">
+            <Button variant="ghost" size="icon-sm" aria-label="Previous page" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+              <ChevronLeft />
+            </Button>
+            <span aria-live="polite">
+              Page {page + 1} of {count}
             </span>
-          )}
-        </div>
-        <button type="button" className="preview__close" aria-label="Close preview" title="Close" onClick={onClose}>
-          <Close size={9} strokeWidth={1.8} />
-        </button>
+            <Button variant="ghost" size="icon-sm" aria-label="Next page" disabled={page === count - 1} onClick={() => setPage((p) => p + 1)}>
+              <ChevronRight />
+            </Button>
+          </span>
+        )}
       </div>
-    </div>,
-    document.body,
+      <button ref={closeButton} type="button" className="preview__close" aria-label="Close preview" onClick={onClose}>
+        <Close size={9} strokeWidth={1.8} />
+      </button>
+    </Modal>
   );
 }

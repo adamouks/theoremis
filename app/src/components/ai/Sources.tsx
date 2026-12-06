@@ -26,7 +26,7 @@ export function Sources({
   if (literature.status === "searching") {
     return (
       <div className="agent-working">
-        <Working>{literature.queries.length ? `Searching arXiv and Crossref for ${queries}…` : "Choosing what to search for…"}</Working>
+        <Working kind="searching">{literature.queries.length ? `Searching arXiv and Crossref for ${queries}…` : "Choosing what to search for…"}</Working>
       </div>
     );
   }

@@ -24,6 +24,7 @@ import {
 } from "../lib/types";
 import { splitProposals, type NumberedBlock } from "../lib/doc";
 import { numberEquations } from "../lib/text";
+import { AgentAvatar, COLLABORATOR_AGENT } from "./ai/AgentAvatar";
 import { AgentTimeline } from "./ai/AgentTimeline";
 import { AttachmentTile, SentAttachments } from "./ai/Attachments";
 import { EffortMenu } from "./ai/EffortMenu";
@@ -34,11 +35,25 @@ import { Working } from "./ai/Working";
 import { AutoTextarea } from "./AutoTextarea";
 import { LiveContext } from "./Drawing";
 import type { Pin } from "./Block";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Close, CollaboratorGlyph, Copy, More, PanelRight, Paperclip, PlusLarge, Retry, StatusGlyph, StopSquare } from "./Icons";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Close, Copy, More, PanelRight, Paperclip, PlusLarge, Retry, StatusGlyph, StopSquare } from "./Icons";
 import { LeanCheckPanel } from "./LeanCheck";
 import { Markdown, type CodeFooter } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
-import { useMenu } from "./useMenu";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuHint,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  MenuText,
+} from "./ui/dropdown-menu";
+import { Tip } from "./ui/tooltip";
 
 /** The ways to ask besides a plain question, offered on the menu beside Send. */
 const COMPOSER_MODES: Mode[] = ["gaps", "challenge", "explore", "formalize", "literature"];
@@ -124,7 +139,7 @@ interface Props extends CollaboratorActions {
 
 export function Collaborator(props: Props) {
   const { doc, thread, context, streamingMessageId, onCollapse, shortcut } = props;
-  const threadMenu = useMenu();
+  const [threadsOpen, setThreadsOpen] = useState(false);
   const [prefill, setPrefill] = useState<{ text: string; nonce: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -145,58 +160,40 @@ export function Collaborator(props: Props) {
     measure(el);
   }, [thread]);
 
-  const closeThreads = threadMenu.setOpen;
   useEffect(() => {
     pinned.current = true;
-    closeThreads(false);
-  }, [thread?.id, doc.id, closeThreads]);
+    setThreadsOpen(false);
+  }, [thread?.id, doc.id]);
 
   const threads = [...doc.threads].sort((a, b) => b.updatedAt - a.updatedAt);
   const last = thread?.messages[thread.messages.length - 1];
 
   return (
-    <aside className="panel">
+    <aside className="panel" aria-label="Collaborator">
       <header className="panel-header">
         <div className="panel-title">
           <span className="panel-title__name">Collaborator</span>
-          <div className="menu-anchor panel-title__thread" ref={threadMenu.ref}>
-            {(thread || threads.length > 0) && (
-              <button
-                type="button"
-                className="thread-switch"
-                aria-haspopup="menu"
-                aria-expanded={threadMenu.open}
-                disabled={threads.length === 0}
-                onClick={() => threadMenu.setOpen((o) => !o)}
-                title="Conversations about this document"
-              >
-                <span>{thread?.title ?? "New conversation"}</span>
-                {threads.length > 0 && <ChevronDown size={10} />}
-              </button>
-            )}
-            {threadMenu.open && (
-              <div className="menu thread-menu" role="menu">
-                <div className="menu__label">Conversations about this document</div>
-                {threads.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={t.id === thread?.id}
-                    className={`menu__item${t.id === thread?.id ? " is-active" : ""}`}
-                    onClick={() => {
-                      props.onSelectThread(t.id);
-                      threadMenu.setOpen(false);
-                    }}
-                  >
-                    <span className="menu__check">{t.id === thread?.id && <Check />}</span>
-                    <span className="thread-menu__title">{t.title}</span>
-                    <span className="menu__hint">{timeAgo(t.updatedAt)}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          {(thread || threads.length > 0) && (
+            <DropdownMenu open={threadsOpen} onOpenChange={setThreadsOpen}>
+              <DropdownMenuTrigger asChild disabled={threads.length === 0}>
+                <button type="button" className="thread-switch panel-title__thread">
+                  <span>{thread?.title ?? "New conversation"}</span>
+                  {threads.length > 0 && <ChevronDown size={10} />}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="thread-menu">
+                <DropdownMenuLabel>Conversations about this document</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={thread?.id ?? ""} onValueChange={props.onSelectThread}>
+                  {threads.map((t) => (
+                    <DropdownMenuRadioItem key={t.id} value={t.id}>
+                      <span className="thread-menu__title">{t.title}</span>
+                      <DropdownMenuHint>{timeAgo(t.updatedAt)}</DropdownMenuHint>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
         <div className="panel-actions">
           <ModelPicker
@@ -207,18 +204,16 @@ export function Collaborator(props: Props) {
             onRefresh={props.onRefreshModels}
             onOpenSettings={props.onOpenSettings}
           />
-          <button type="button" className="icon-button" title="New conversation" aria-label="New conversation" onClick={props.onNewThread}>
-            <PlusLarge />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            title={`Hide the collaborator (${shortcut("\\")})`}
-            aria-label="Hide collaborator"
-            onClick={onCollapse}
-          >
-            <PanelRight />
-          </button>
+          <Tip content="New conversation">
+            <Button variant="ghost" size="icon-sm" aria-label="New conversation" onClick={props.onNewThread}>
+              <PlusLarge />
+            </Button>
+          </Tip>
+          <Tip content="Hide the collaborator" shortcut={shortcut("\\")} align="end">
+            <Button variant="ghost" size="icon-sm" aria-label="Hide collaborator" onClick={onCollapse}>
+              <PanelRight />
+            </Button>
+          </Tip>
         </div>
       </header>
 
@@ -291,11 +286,13 @@ export function Collaborator(props: Props) {
         onSend={props.onSend}
         onStop={props.onStop}
         onSetContext={props.onSetContext}
-        shortcut={shortcut}
       />
     </aside>
   );
 }
+
+/** Members a seminar often convenes, to show one before it starts: a square, a triangle, a hexagon. */
+const SEMINAR_FACES = ["Prover", "Skeptic", "Formalizer"];
 
 function EmptyThread({
   hasModel,
@@ -316,6 +313,9 @@ function EmptyThread({
   if (!hasModel && providers.length > 0) {
     return (
       <div className="thread-empty">
+        <div className="thread-empty__agents">
+          <AgentAvatar agent={COLLABORATOR_AGENT} size={56} asleep playful />
+        </div>
         <h2 className="thread-empty__title">Connect a model to start</h2>
         <p>Sign in with ChatGPT to use your plan, or run a model on this computer with Ollama.</p>
         <ul className="thread-empty__providers">
@@ -335,6 +335,14 @@ function EmptyThread({
   }
   return (
     <div className="thread-empty">
+      {/* Who will answer: the collaborator, or a few of the members a seminar convenes. */}
+      <div className="thread-empty__agents">
+        {work === "seminar" ? (
+          SEMINAR_FACES.map((role, index) => <AgentAvatar key={role} agent={{ kind: "member", role, index }} size={44} playful />)
+        ) : (
+          <AgentAvatar agent={COLLABORATOR_AGENT} size={56} playful />
+        )}
+      </div>
       <h2 className="thread-empty__title">
         {work === "seminar" ? "Put a question to a seminar" : work === "auto" ? "Give the collaborator a task" : "Ask about this document"}
       </h2>
@@ -455,18 +463,20 @@ function AssistantMessage({
   return (
     <section className={`msg msg--ai${streaming ? " is-streaming" : ""}${isLast ? " is-last" : ""}`}>
       <div className="msg__head">
-        <span className="msg__author msg__author--ai">Collaborator</span>
+        {/* The collaborator moves only while it works on this reply. */}
+        <AgentAvatar agent={COLLABORATOR_AGENT} size={24} working={streaming} still={!streaming} />
+        <span className="msg__author">Collaborator</span>
         {/* A plain question goes without saying; an Auto or Seminar reply's effort is in its summary. */}
         {message.mode !== "ask" && <span className="msg__mode">{MODE_LABELS[message.mode]}</span>}
         {agent && (
-          <span className="badge-auto" title="Auto: the collaborator worked on the document itself.">
+          <Badge variant="secondary" title="Auto: the collaborator worked on the document itself.">
             Auto
-          </span>
+          </Badge>
         )}
         {seminar && (
-          <span className="badge-auto" title="Seminar: members the collaborator convened worked on the document at the same time.">
+          <Badge variant="secondary" title="Seminar: members the collaborator convened worked on the document at the same time.">
             Seminar
-          </span>
+          </Badge>
         )}
         <span className="msg__time" title={message.effort && !acted ? `${effortLabel(message.effort)} effort` : undefined}>
           {clockTime(message.createdAt)}
@@ -478,9 +488,9 @@ function AssistantMessage({
             Lean checked
           </span>
         ) : (
-          <span className="badge-unverified" title="Model reasoning. Nothing in this reply has been checked by Lean or by you.">
+          <Badge variant="outline" className="badge-unverified" title="Model reasoning. Nothing in this reply has been checked by Lean or by you.">
             Not verified
-          </span>
+          </Badge>
         )}
       </div>
 
@@ -529,7 +539,7 @@ function AssistantMessage({
           streaming &&
           !message.reasoning && (
             <div className="thinking">
-              <Working>
+              <Working kind="thinking">
                 {message.mode === "gaps" ? "Reviewing" : "Thinking"} with {message.model?.model ?? "the model"}…
               </Working>
             </div>
@@ -596,24 +606,28 @@ function AssistantMessage({
             </button>
           )}
           {message.content && (
-            <button
-              type="button"
-              className="icon-button msg__action"
-              aria-label={copied ? "Copied" : "Copy"}
-              title={copied ? "Copied" : "Copy"}
-              onClick={async () => {
-                await navigator.clipboard.writeText(message.content);
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1500);
-              }}
-            >
-              {copied ? <Check /> : <Copy />}
-            </button>
+            <Tip content={copied ? "Copied" : "Copy"}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="msg__action"
+                aria-label={copied ? "Copied" : "Copy"}
+                onClick={async () => {
+                  await navigator.clipboard.writeText(message.content);
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1500);
+                }}
+              >
+                {copied ? <Check /> : <Copy />}
+              </Button>
+            </Tip>
           )}
           {isLast && canRetry && !liveChanges && (
-            <button type="button" className="icon-button msg__action" aria-label="Retry" title="Retry" onClick={() => actions.onRetry(thread.id)}>
-              <Retry />
-            </button>
+            <Tip content="Retry">
+              <Button variant="ghost" size="icon-sm" className="msg__action" aria-label="Retry" onClick={() => actions.onRetry(thread.id)}>
+                <Retry />
+              </Button>
+            </Tip>
           )}
         </div>
       )}
@@ -740,7 +754,6 @@ function Composer({
   onSend,
   onStop,
   onSetContext,
-  shortcut,
 }: {
   docId: string;
   context: Context | null;
@@ -762,7 +775,6 @@ function Composer({
   onSend: (mode: Mode, text: string, attachments: Attachment[]) => void;
   onStop: () => void;
   onSetContext: (context: Context | null) => void;
-  shortcut: (keys: string) => string;
 }) {
   const [text, setText] = useState("");
   const [focused, setFocused] = useState(false);
@@ -770,8 +782,8 @@ function Composer({
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const nextId = useRef(0);
-  const addMenu = useMenu();
-  const sendMenu = useMenu();
+  /** A step was just chosen to ask about, so the question box takes the focus back. */
+  const askAbout = useRef(false);
 
   useEffect(() => {
     if (focusKey > 0) input.current?.focus();
@@ -929,110 +941,85 @@ function Composer({
           }}
         />
         <div className="composer__bar">
-          <div className="menu-anchor" ref={addMenu.ref}>
-            <button
-              type="button"
-              className={`icon-button composer__add${addMenu.open ? " is-open" : ""}`}
-              aria-haspopup="menu"
-              aria-expanded={addMenu.open}
-              aria-label="Add files or a step of the document"
-              title="Add files or a step of the document"
-              onClick={() => addMenu.setOpen((o) => !o)}
+          <DropdownMenu>
+            <Tip content="Add files or a step of the document" side="top" align="start">
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" className="composer__add" aria-label="Add files or a step of the document">
+                  <PlusLarge />
+                </Button>
+              </DropdownMenuTrigger>
+            </Tip>
+            <DropdownMenuContent
+              side="top"
+              align="start"
+              className="composer-menu context-menu"
+              onCloseAutoFocus={(e) => {
+                // Back to writing the question once a step is chosen.
+                if (!askAbout.current) return;
+                askAbout.current = false;
+                e.preventDefault();
+                input.current?.focus();
+              }}
             >
-              <PlusLarge />
-            </button>
-            {addMenu.open && (
-              <div className="menu menu--up composer-menu context-menu" role="menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="menu__item"
-                  onClick={() => {
-                    addMenu.setOpen(false);
-                    fileInput.current?.click();
-                  }}
-                >
-                  <Paperclip />
-                  <span>Attach images, PDFs or files…</span>
-                </button>
-                <div className="menu__divider" />
-                <div className="menu__label">Ask about</div>
-                {choices.length === 0 && <p className="menu__empty">Write something in the document first.</p>}
-                <div className="context-menu__list">
-                  {choices.map((n) => (
-                    <button
-                      key={n.block.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={context?.blockId === n.block.id}
-                      className={`menu__item${context?.blockId === n.block.id ? " is-active" : ""}`}
-                      onClick={() => {
-                        onSetContext({ label: n.label, text: n.text, blockId: n.block.id });
-                        addMenu.setOpen(false);
-                        input.current?.focus();
-                      }}
-                    >
-                      <StatusGlyph status={n.block.status} size={7} />
-                      <span className="context-menu__label">{n.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+              <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
+                <Paperclip />
+                Attach images, PDFs or files…
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Ask about</DropdownMenuLabel>
+              {choices.length === 0 && <p className="ui-menu__empty">Write something in the document first.</p>}
+              <DropdownMenuRadioGroup
+                className="context-menu__list"
+                value={context?.blockId ?? ""}
+                onValueChange={(id) => {
+                  const n = choices.find((c) => c.block.id === id);
+                  if (!n) return;
+                  askAbout.current = true;
+                  onSetContext({ label: n.label, text: n.text, blockId: n.block.id });
+                }}
+              >
+                {choices.map((n) => (
+                  <DropdownMenuRadioItem key={n.block.id} value={n.block.id}>
+                    <StatusGlyph status={n.block.status} size={7} />
+                    <span className="context-menu__label">{n.label}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <WorkMenu work={work} onChange={onSetWork} />
           <EffortMenu efforts={efforts} value={effort} onChange={onSetEffort} />
           <span className="composer__spacer" />
           {streaming ? (
-            <button type="button" className="send-button" aria-label="Stop" title="Stop" onClick={onStop}>
-              <StopSquare size={12} />
-            </button>
+            <Tip content="Stop" side="top" align="end">
+              <button type="button" className="send-button" aria-label="Stop" onClick={onStop}>
+                <StopSquare size={12} />
+              </button>
+            </Tip>
           ) : (
-            <div className="send-group menu-anchor" ref={sendMenu.ref}>
-              <button
-                type="button"
-                className={`icon-button composer__more${sendMenu.open ? " is-open" : ""}`}
-                aria-haspopup="menu"
-                aria-expanded={sendMenu.open}
-                aria-label="More ways to ask"
-                title="More ways to ask"
-                disabled={!hasModel || busyElsewhere || reading || !subject}
-                onClick={() => sendMenu.setOpen((o) => !o)}
-              >
-                <More />
-              </button>
-              <button
-                type="button"
-                className="send-button"
-                aria-label="Send"
-                title={`Send (${shortcut("↵")})`}
-                disabled={blocked || (!text.trim() && !ready.length)}
-                onClick={() => send("ask")}
-              >
-                <ArrowUp size={14} />
-              </button>
-              {sendMenu.open && (
-                <div className="menu menu--up menu--right composer-menu" role="menu">
-                  <div className="menu__label">Ask it to</div>
+            <div className="send-group">
+              <DropdownMenu>
+                <Tip content="More ways to ask" side="top">
+                  <DropdownMenuTrigger asChild disabled={!hasModel || busyElsewhere || reading || !subject}>
+                    <Button variant="ghost" size="icon-sm" className="composer__more" aria-label="More ways to ask">
+                      <More />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </Tip>
+                <DropdownMenuContent side="top" align="end" className="composer-menu">
+                  <DropdownMenuLabel>Ask it to</DropdownMenuLabel>
                   {COMPOSER_MODES.map((mode) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      role="menuitem"
-                      className="menu__item menu__item--described"
-                      onClick={() => {
-                        sendMenu.setOpen(false);
-                        send(mode);
-                      }}
-                    >
-                      <span className="menu__text">
-                        <span className="menu__name">{MODE_LABELS[mode]}</span>
-                        <span className="menu__note">{MODE_NOTES[mode]}</span>
-                      </span>
-                    </button>
+                    <DropdownMenuItem key={mode} onSelect={() => send(mode)}>
+                      <MenuText name={MODE_LABELS[mode]} note={MODE_NOTES[mode]} />
+                    </DropdownMenuItem>
                   ))}
-                </div>
-              )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Tip content="Send" shortcut="↵" side="top" align="end">
+                <button type="button" className="send-button" aria-label="Send" disabled={blocked || (!text.trim() && !ready.length)} onClick={() => send("ask")}>
+                  <ArrowUp size={14} />
+                </button>
+              </Tip>
             </div>
           )}
           <input
@@ -1055,50 +1042,26 @@ function Composer({
 
 /** Manual, Auto or Seminar, chosen in the composer. */
 function WorkMenu({ work, onChange }: { work: Work; onChange: (work: Work) => void }) {
-  const { open, setOpen, ref } = useMenu();
   const current = WORKS.find((w) => w.work === work) ?? WORKS[0];
   return (
-    <div className="menu-anchor" ref={ref}>
-      <button
-        type="button"
-        className={`composer-select${open ? " is-open" : ""}`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`How the collaborator works: ${current.label}`}
-        title={`${current.label}: ${current.note}`}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <span>{current.label}</span>
-        <ChevronDown size={10} />
-      </button>
-      {open && (
-        <div className="menu menu--up composer-menu" role="menu">
-          <div className="menu__label">How the collaborator works</div>
-          {WORKS.map((w) => {
-            const active = w.work === work;
-            return (
-              <button
-                key={w.work}
-                type="button"
-                role="menuitemradio"
-                aria-checked={active}
-                className={`menu__item menu__item--described${active ? " is-active" : ""}`}
-                onClick={() => {
-                  onChange(w.work);
-                  setOpen(false);
-                }}
-              >
-                <span className="menu__check">{active && <Check />}</span>
-                <span className="menu__text">
-                  <span className="menu__name">{w.label}</span>
-                  <span className="menu__note">{w.note}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="composer-select" aria-label={`How the collaborator works: ${current.label}`}>
+          <span>{current.label}</span>
+          <ChevronDown size={10} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="composer-menu">
+        <DropdownMenuLabel>How the collaborator works</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={current.work} onValueChange={(value) => onChange(value as Work)}>
+          {WORKS.map((w) => (
+            <DropdownMenuRadioItem key={w.work} value={w.work}>
+              <MenuText name={w.label} note={w.note} />
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -1113,14 +1076,16 @@ export function CollaboratorRail({
   shortcut: (keys: string) => string;
 }) {
   return (
-    <aside className="panel-rail">
+    <aside className="panel-rail" aria-label="Collaborator">
       <div className="panel-rail__top">
-        <button type="button" className="icon-button" title={`Show the collaborator (${shortcut("\\")})`} aria-label="Show collaborator" onClick={onExpand}>
-          <PanelRight />
-        </button>
+        <Tip content="Show the collaborator" shortcut={shortcut("\\")} side="left">
+          <Button variant="ghost" size="icon-sm" aria-label="Show collaborator" onClick={onExpand}>
+            <PanelRight />
+          </Button>
+        </Tip>
       </div>
       <div className="panel-rail__pins">
-        <CollaboratorGlyph />
+        <AgentAvatar agent={COLLABORATOR_AGENT} size={22} still />
         {pins.map((pin) => (
           <button key={`${pin.kind}-${pin.n}`} type="button" className={`pin pin--${pin.kind} pin--inline`} onClick={onExpand}>
             {pin.n}

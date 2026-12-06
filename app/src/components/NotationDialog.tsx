@@ -6,6 +6,8 @@ import { api, errorMessage } from "../lib/api";
 import { findReference, formatEntry, parseBibtex, withReference } from "../lib/bibtex";
 import { readMacros } from "../lib/macros";
 import { Check, Close, Copy } from "./Icons";
+import { Button } from "./ui/button";
+import { Modal, ModalTitle } from "./ui/modal";
 import { Markdown } from "./Markdown";
 
 type Tab = "macros" | "references";
@@ -61,20 +63,19 @@ export function NotationDialog({
   };
 
   return (
-    <div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <Modal onClose={onClose} className="dialog notation-dialog">
       <form
-        className="dialog notation-dialog"
-        aria-labelledby="notation-title"
+        className="dialog__form"
         onSubmit={(e) => {
           e.preventDefault();
           onSave(macros, bibliography);
         }}
       >
         <header className="dialog__head">
-          <h2 id="notation-title">Macros and references</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+          <ModalTitle>Macros and references</ModalTitle>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close">
             <Close size={12} />
-          </button>
+          </Button>
         </header>
         <div className="notation-tabs" role="tablist">
           {(["macros", "references"] as const).map((t) => (
@@ -209,14 +210,14 @@ export function NotationDialog({
         </div>
 
         <footer className="dialog__foot">
-          <button type="button" className="text-button" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="button button--primary" disabled={!changed}>
+          </Button>
+          <Button type="submit" disabled={!changed}>
             Save
-          </button>
+          </Button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }

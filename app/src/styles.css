@@ -1,68 +1,105 @@
 /* Theoremis
 
-   A typeset page on a quiet desk. The document is set in Computer Modern (KaTeX's own copy), so
+   A typeset page on a dark desk. The document is set in Computer Modern (KaTeX's own copy), so
    its prose and its mathematics are one face; the interface around it is set in Atkinson
-   Hyperlegible Next, drawn for legibility. Editor's blue is the only accent and means one thing:
-   something the collaborator proposes, or something you can act on. Your own text stays black.
+   Hyperlegible Next, drawn for legibility. The chrome is shadcn/ui's: neutral, hairline borders,
+   no tint in its greys, and in the dark appearance a black desk under a near-black page.
 
-   Light by default and dark when the system is; every colour below has a role, and the dark
-   appearance gives each role its own value. */
+   Colour is kept for two things. Editor's blue is the collaborator's: what it proposes, and its
+   marks in the document. The agents themselves are the plush avatars beside their words. Every
+   other colour below is a neutral with a role, or a status.
+
+   The appearance is set on <html> as data-theme (lib/theme.ts): the system's, or as chosen. */
 
 :root {
   --sans: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --serif: KaTeX_Main, "Latin Modern Roman", "CMU Serif", "Times New Roman", serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 
+  /* shadcn/ui's neutral theme, in hex for the older WebKit some systems ship. */
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --popover-foreground: #0a0a0a;
+  --primary: #171717;
+  --primary-hover: #2e2e2e;
+  --primary-foreground: #fafafa;
+  --secondary: #f5f5f5;
+  --secondary-hover: #ebebeb;
+  --secondary-foreground: #171717;
+  --muted: #f5f5f5;
+  --muted-foreground: #6b6b6b; /* shadcn's #737373, a shade darker to read on the grey surfaces too */
+  --accent: #f5f5f5;
+  --accent-foreground: #171717;
+  --destructive: #e7000b;
+  --destructive-hover: #c80009;
+  --destructive-wash: rgba(231, 0, 11, 0.1);
+  --border: #e5e5e5;
+  --input: #e5e5e5;
+  --input-fill: transparent;
+  --ring: #a1a1a1;
+  --ring-soft: rgba(161, 161, 161, 0.5);
+  --focus: #737373; /* the keyboard's ring: neutral, as shadcn's, and dark enough to be seen */
+  --sidebar: #fafafa;
+  --sidebar-accent: #f0f0f0;
+  --radius: 10px;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+  --overlay: rgba(0, 0, 0, 0.5);
+
   /* Surfaces */
-  --paper: #ffffff; /* the page, dialogs, menus */
-  --desk: #f1f3f6; /* sidebar and collaborator */
-  --desk-deep: #e5e9ef; /* the open document, your messages */
+  --paper: var(--background); /* the page, dialogs, cards */
+  --desk: var(--sidebar); /* the desk under it: sidebar and collaborator */
+  --desk-deep: #f0f0f0; /* the open document in the sidebar, your messages */
   --field: #ffffff;
-  --hover: rgba(29, 32, 37, 0.055);
-  --hover-strong: rgba(29, 32, 37, 0.09);
+  --hover: rgba(10, 10, 10, 0.045);
+  --hover-strong: rgba(10, 10, 10, 0.08);
 
   /* Lines */
-  --rule: #d8dce2;
-  --rule-soft: #e7eaee;
-  --rule-strong: #c3c9d1;
-  --rule-focus: #9ba2ac; /* the composer you are typing in */
+  --rule: var(--border);
+  --rule-soft: #eeeeee;
+  --rule-strong: #d4d4d4;
+  --rule-focus: #a3a3a3; /* the composer you are typing in */
 
   /* Text */
-  --ink: #1d2025;
-  --ink-2: #3e444d;
-  --pencil: #606772;
-  --faint: #8b919b; /* placeholders and disabled marks, never text that must be read */
+  --ink: var(--foreground);
+  --ink-2: #404040;
+  --pencil: var(--muted-foreground);
+  --faint: #a3a3a3; /* placeholders and disabled marks, never text that must be read */
 
   /* Editor's blue */
   --blue: #2457a4;
   --blue-hover: #1c4888;
   --blue-text: #2457a4;
-  --blue-wash: #edf2fa;
-  --blue-wash-strong: #dfe8f6;
+  --blue-wash: #eef3fb;
+  --blue-wash-strong: #e0e9f7;
   --blue-line: #b3c6e5;
   --on-blue: #ffffff;
 
   /* Statuses */
   --green: #1b7340;
-  --green-wash: #e7f3ec;
+  --green-wash: #e8f4ec;
   --amber: #8a5300;
-  --amber-wash: #fbf1df;
+  --amber-wash: #fcf2e0;
   --amber-line: #e8cf9f;
   --red: #b42318;
-  --red-wash: #fcecea;
+  --red-wash: #fdeceb;
   --red-line: #f0bdb8;
 
   --selection: rgba(36, 87, 164, 0.18);
-  --shadow-float: 0 10px 28px rgba(22, 28, 38, 0.13), 0 1px 3px rgba(22, 28, 38, 0.08);
-  --shadow-dialog: 0 24px 60px rgba(22, 28, 38, 0.2), 0 2px 8px rgba(22, 28, 38, 0.08);
-  --scrim: rgba(28, 32, 40, 0.32);
+  --shadow-float: var(--shadow-md);
+  --shadow-dialog: var(--shadow-lg);
+  --scrim: var(--overlay);
   --veil: rgba(255, 255, 255, 0.62); /* over a picture that is still being read */
-  --tile-ring: rgba(22, 28, 38, 0.1);
-  --tile-hover: rgba(22, 28, 38, 0.06);
-  --knob: rgba(22, 28, 38, 0.56); /* a round button over a picture: remove, close */
-  --knob-hover: rgba(22, 28, 38, 0.78);
-  --scrollbar: rgba(29, 32, 37, 0.2);
-  --scrollbar-hover: rgba(29, 32, 37, 0.34);
+  --tile-ring: rgba(0, 0, 0, 0.1);
+  --tile-hover: rgba(0, 0, 0, 0.05);
+  --knob: rgba(10, 10, 10, 0.6); /* a round button over a picture: remove, close */
+  --knob-hover: rgba(10, 10, 10, 0.8);
+  --scrollbar: rgba(10, 10, 10, 0.18);
+  --scrollbar-hover: rgba(10, 10, 10, 0.32);
 
   /* Graph surfaces follow the page. */
   --plane: #ffffff;
@@ -72,65 +109,88 @@
   font-size: 13px;
   line-height: 1.45;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--desk);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-synthesis: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #1b1d21;
-    --desk: #141619;
-    --desk-deep: #262a30;
-    --field: #202328;
-    --hover: rgba(255, 255, 255, 0.06);
-    --hover-strong: rgba(255, 255, 255, 0.1);
+/* Black, not grey: the desk is black and the page a step above it. */
+:root[data-theme="dark"] {
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+  --card: #0a0a0a;
+  --popover: #171717;
+  --popover-foreground: #fafafa;
+  --primary: #e5e5e5;
+  --primary-hover: #cfcfcf;
+  --primary-foreground: #171717;
+  --secondary: #1f1f1f;
+  --secondary-hover: #2a2a2a;
+  --secondary-foreground: #fafafa;
+  --muted: #1c1c1c;
+  --muted-foreground: #a1a1a1;
+  --accent: #262626;
+  --accent-foreground: #fafafa;
+  --destructive: #ff6467;
+  --destructive-hover: #ff8082;
+  --destructive-wash: rgba(255, 100, 103, 0.14);
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.15);
+  --input-fill: rgba(255, 255, 255, 0.045);
+  --ring: #737373;
+  --ring-soft: rgba(140, 140, 140, 0.45);
+  --focus: #a3a3a3;
+  --sidebar: #000000;
+  --sidebar-accent: #1c1c1c;
+  --shadow-xs: none;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.6), 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.5);
+  --overlay: rgba(0, 0, 0, 0.7);
 
-    --rule: #30343b;
-    --rule-soft: #272a30;
-    --rule-strong: #40454d;
-    --rule-focus: #5d636d;
+  --desk-deep: #1c1c1c;
+  --field: rgba(255, 255, 255, 0.045);
+  --hover: rgba(255, 255, 255, 0.06);
+  --hover-strong: rgba(255, 255, 255, 0.1);
 
-    --ink: #e6e8eb;
-    --ink-2: #c6cbd2;
-    --pencil: #9da4ae;
-    --faint: #6e7580;
+  --rule-soft: rgba(255, 255, 255, 0.07);
+  --rule-strong: rgba(255, 255, 255, 0.18);
+  --rule-focus: rgba(255, 255, 255, 0.32);
 
-    --blue: #3b6dc2;
-    --blue-hover: #4878cb;
-    --blue-text: #93b4ef;
-    --blue-wash: rgba(112, 152, 230, 0.12);
-    --blue-wash-strong: rgba(112, 152, 230, 0.2);
-    --blue-line: rgba(130, 166, 236, 0.42);
-    --on-blue: #ffffff;
+  --ink-2: #d4d4d4;
+  --faint: #737373;
 
-    --green: #6dcb95;
-    --green-wash: rgba(80, 190, 125, 0.12);
-    --amber: #e3b462;
-    --amber-wash: rgba(220, 165, 70, 0.12);
-    --amber-line: rgba(220, 165, 70, 0.4);
-    --red: #f2958b;
-    --red-wash: rgba(235, 110, 95, 0.13);
-    --red-line: rgba(235, 110, 95, 0.42);
+  --blue: #3b6dc2;
+  --blue-hover: #4878cb;
+  --blue-text: #8fb1f0;
+  --blue-wash: rgba(112, 152, 230, 0.1);
+  --blue-wash-strong: rgba(112, 152, 230, 0.17);
+  --blue-line: rgba(130, 166, 236, 0.4);
+  --on-blue: #ffffff;
 
-    --selection: rgba(120, 160, 235, 0.3);
-    --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.4);
-    --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
-    --scrim: rgba(0, 0, 0, 0.5);
-    --veil: rgba(27, 29, 33, 0.62);
-    --tile-ring: rgba(255, 255, 255, 0.1);
-    --tile-hover: rgba(255, 255, 255, 0.06);
-    --knob: rgba(78, 84, 94, 0.88);
-    --knob-hover: rgba(100, 107, 118, 0.94);
-    --scrollbar: rgba(255, 255, 255, 0.18);
-    --scrollbar-hover: rgba(255, 255, 255, 0.3);
+  --green: #6dcb95;
+  --green-wash: rgba(80, 190, 125, 0.12);
+  --amber: #e3b462;
+  --amber-wash: rgba(220, 165, 70, 0.12);
+  --amber-line: rgba(220, 165, 70, 0.4);
+  --red: #f2958b;
+  --red-wash: rgba(235, 110, 95, 0.13);
+  --red-line: rgba(235, 110, 95, 0.42);
 
-    --plane: #1b1d21;
+  --selection: rgba(120, 160, 235, 0.32);
+  --veil: rgba(10, 10, 10, 0.66);
+  --tile-ring: rgba(255, 255, 255, 0.1);
+  --tile-hover: rgba(255, 255, 255, 0.06);
+  --knob: rgba(64, 64, 64, 0.9);
+  --knob-hover: rgba(90, 90, 90, 0.95);
+  --scrollbar: rgba(255, 255, 255, 0.16);
+  --scrollbar-hover: rgba(255, 255, 255, 0.28);
 
-    color-scheme: dark;
-  }
+  --plane: #0a0a0a;
+
+  color-scheme: dark;
 }
 
 * {
@@ -146,7 +206,7 @@ body,
 
 body {
   overflow: hidden;
-  background: var(--paper);
+  background: var(--desk);
 }
 
 button,
@@ -169,7 +229,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -272,16 +332,6 @@ a:hover {
   font-size: 34px;
 }
 
-/* The collaborator's mark: an open square in its blue, as on the things it adopts. */
-.collab-glyph {
-  display: inline-block;
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid var(--blue-text);
-  border-radius: 1.5px;
-}
-
 /* How far a statement has got: ○ open, ⊙ tested, ◐ draft, □ adopted, ● proved, ■ verified. */
 .status-glyph {
   display: inline-block;
@@ -337,28 +387,30 @@ a:hover {
   filter: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .provider-logo {
-    filter: none;
-  }
-
-  .chatgpt-button .provider-logo {
-    filter: invert(1);
-  }
+:root[data-theme="dark"] .provider-logo {
+  filter: none;
 }
 
+:root[data-theme="dark"] .chatgpt-button .provider-logo {
+  filter: invert(1);
+}
+
+/* A person, by their initials: shadcn's square-cornered avatar. The agents are the round plush ones. */
 .avatar {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  background: var(--desk-deep);
-  box-shadow: inset 0 0 0 1px var(--rule);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--ink-2);
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.avatar[data-initials]::before {
+  content: attr(data-initials);
 }
 
 /* A numbered mark tying a proposal in the panel to its place on the page. */
@@ -404,18 +456,22 @@ a:hover {
   background: var(--green);
 }
 
+/* Plain waiting, with no agent behind it (a file being read, a sign-in, Lean starting): shadcn's
+   spinner, a three-quarter ring. What an agent is doing has its orb instead (ai/Working.tsx). */
 .spinner {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   flex: none;
   border-radius: 50%;
-  border: 1.5px solid var(--rule-strong);
-  border-top-color: var(--blue-text);
-  animation: spin 0.8s linear infinite;
+  border: 1.5px solid var(--muted-foreground);
+  border-top-color: transparent;
+  animation: spin 0.75s linear infinite;
 }
 
 /* Buttons ----------------------------------------------------------------- */
 
+/* The older button classes, drawn as shadcn's variants (ui.css): .button is the outline button,
+   .button--primary the default one, .text-button a ghost one. Icon buttons are ui/button's. */
 .button {
   height: 30px;
   flex: none;
@@ -425,98 +481,87 @@ a:hover {
   justify-content: center;
   gap: 7px;
   padding: 0 12px;
-  border-radius: 6px;
-  border: 1px solid var(--rule-strong);
-  background: var(--paper);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  box-shadow: var(--shadow-xs);
   font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 500;
+  color: var(--foreground);
   text-decoration: none;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+:root[data-theme="dark"] .button {
+  border-color: var(--input);
+  background: var(--input-fill);
 }
 
 .button:hover:not(:disabled) {
-  background: var(--desk);
+  background: var(--accent);
   text-decoration: none;
 }
 
-.button:active:not(:disabled) {
-  background: var(--desk-deep);
+:root[data-theme="dark"] .button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.075);
 }
 
 .button kbd {
   font-weight: 500;
+  color: var(--muted-foreground);
 }
 
 .button--small {
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   font-size: 12.5px;
 }
 
-.button--primary {
-  border-color: var(--blue);
-  background: var(--blue);
-  color: var(--on-blue);
+.button--primary,
+:root[data-theme="dark"] .button--primary {
+  border-color: transparent;
+  background: var(--primary);
+  box-shadow: none;
+  color: var(--primary-foreground);
 }
 
-.button--primary:hover:not(:disabled) {
-  border-color: var(--blue-hover);
-  background: var(--blue-hover);
-}
-
-.button--primary:active:not(:disabled) {
-  background: var(--blue-hover);
+.button--primary:hover:not(:disabled),
+:root[data-theme="dark"] .button--primary:hover:not(:disabled) {
+  background: var(--primary-hover);
 }
 
 .button--primary kbd {
-  color: rgba(255, 255, 255, 0.78);
+  color: inherit;
+  opacity: 0.7;
 }
 
 .button:disabled {
   opacity: 0.5;
 }
 
-.icon-button {
-  width: 28px;
-  height: 28px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 6px;
-  color: var(--pencil);
-}
-
-.icon-button:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.icon-button:disabled {
-  opacity: 0.45;
-}
-
-.icon-button--tiny {
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-}
-
 .text-button {
-  height: 26px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 8px;
-  border-radius: 6px;
+  padding: 0 9px;
+  border-radius: 8px;
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-2);
+  font-weight: 500;
+  color: var(--foreground);
   white-space: nowrap;
+  transition: background-color 0.15s;
+}
+
+.text-button > svg {
+  color: var(--muted-foreground);
 }
 
 .text-button:hover:not(:disabled) {
   background: var(--hover);
-  color: var(--ink);
 }
 
 .text-button:disabled {
@@ -525,85 +570,80 @@ a:hover {
 
 .link-button {
   font-size: inherit;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--blue-text);
 }
 
 .link-button:hover {
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-underline-offset: 3px;
 }
 
-/* Two or three choices side by side, one chosen. */
+/* Two or three choices side by side, one chosen, where the liquid tab of ui/segmented.tsx
+   would be too much: shadcn's tabs list, plain. */
 .segmented {
-  height: 28px;
+  height: 30px;
   display: inline-flex;
-  padding: 2px;
+  padding: 3px;
   gap: 2px;
-  border-radius: 7px;
-  background: var(--desk-deep);
+  border-radius: 9px;
+  background: var(--muted);
 }
 
 .segmented button {
   min-width: 0;
   padding: 0 10px;
-  border-radius: 5px;
+  border-radius: 6px;
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--pencil);
+  font-weight: 500;
+  color: var(--muted-foreground);
   white-space: nowrap;
 }
 
 .segmented button:hover:not(.is-on, [aria-checked="true"], [aria-selected="true"]) {
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .segmented button.is-on,
 .segmented button[aria-checked="true"],
 .segmented button[aria-selected="true"] {
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--rule), 0 1px 2px rgba(22, 28, 38, 0.08);
-  color: var(--ink);
+  background: var(--background);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  color: var(--foreground);
+}
+
+:root[data-theme="dark"] .segmented button.is-on,
+:root[data-theme="dark"] .segmented button[aria-checked="true"],
+:root[data-theme="dark"] .segmented button[aria-selected="true"] {
+  background: #2c2c2c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 /* Menus ------------------------------------------------------------------- */
 
-.menu-anchor {
-  position: relative;
-}
-
+/* The menus are shadcn's (components/ui/dropdown-menu, ui.css). This is the one hand-built
+   popup left, the block's status menu, which holds a field for the note: drawn the same way. */
 .menu {
   position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
   z-index: 40;
   min-width: 220px;
   max-height: min(70vh, 480px);
   overflow-y: auto;
   padding: 4px;
   border-radius: 8px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  box-shadow: var(--shadow-float);
+  border: 1px solid var(--border);
+  background: var(--popover);
+  box-shadow: var(--shadow-md);
   font-size: 13px;
-  animation: appear 0.12s ease-out;
-}
-
-.menu--right {
-  left: auto;
-  right: 0;
-}
-
-.menu--up {
-  top: auto;
-  bottom: calc(100% + 4px);
+  color: var(--popover-foreground);
+  animation: ui-in 0.12s ease-out;
 }
 
 .menu__label {
-  padding: 7px 8px 4px;
+  padding: 6px 8px 4px;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--pencil);
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 
 .menu__item {
@@ -611,64 +651,53 @@ a:hover {
   min-height: 30px;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   padding: 5px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
+  outline: none;
   text-align: left;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .menu__item:hover:not(:disabled),
 .menu__item:focus-visible {
-  background: var(--hover);
-}
-
-.menu__item:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--blue);
+  background: var(--accent);
 }
 
 .menu__item:disabled {
-  color: var(--faint);
+  opacity: 0.5;
 }
 
 .menu__item.is-active {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .menu__item--danger {
-  color: var(--red);
+  color: var(--destructive);
 }
 
-.menu__item--danger:hover:not(:disabled) {
-  background: var(--red-wash);
+.menu__item--danger:hover:not(:disabled),
+.menu__item--danger:focus-visible {
+  background: var(--destructive-wash);
 }
 
 .menu__item kbd {
   margin-left: auto;
 }
 
-/* A fixed-width first column, e.g. the status names in the status menu. */
+/* A fixed-width first column: the status names. */
 .menu__mono {
   width: 64px;
   flex: none;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .menu__hint {
   margin-left: auto;
   padding-left: 12px;
   font-size: 12px;
-  color: var(--pencil);
+  color: var(--muted-foreground);
   white-space: nowrap;
-}
-
-.menu__check {
-  width: 14px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  color: var(--blue-text);
 }
 
 .menu__spacer {
@@ -678,8 +707,8 @@ a:hover {
 
 .menu__divider {
   height: 1px;
-  margin: 4px 2px;
-  background: var(--rule-soft);
+  margin: 4px -4px;
+  background: var(--border);
 }
 
 .menu__field {
@@ -688,7 +717,7 @@ a:hover {
   gap: 8px;
   padding: 6px 8px;
   font-size: 12.5px;
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .menu__field input {
@@ -696,16 +725,18 @@ a:hover {
   min-width: 0;
   height: 28px;
   padding: 0 8px;
-  border-radius: 5px;
-  border: 1px solid var(--rule-strong);
-  background: var(--field);
+  border-radius: 6px;
+  border: 1px solid var(--input);
+  background: var(--input-fill);
   outline: none;
   font-size: 13px;
+  color: var(--foreground);
+  box-shadow: var(--shadow-xs);
 }
 
 .menu__field input:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-wash-strong);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px var(--ring-soft);
 }
 
 /* Layout ------------------------------------------------------------------ */
@@ -714,7 +745,27 @@ a:hover {
   display: flex;
   height: 100%;
   overflow: hidden;
+  background: var(--desk);
+}
+
+/* shadcn's inset layout: the sidebar sits on the desk, and the document and its collaborator
+   share one sheet laid on it. In focus the sheet is the whole window. */
+.workspace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  margin: 8px 8px 8px 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--paper);
+  box-shadow: var(--shadow-xs);
+}
+
+.app--focus .workspace {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
 }
 
 /* Sidebar ----------------------------------------------------------------- */
@@ -726,7 +777,6 @@ a:hover {
   flex-direction: column;
   min-height: 0;
   background: var(--desk);
-  border-right: 1px solid var(--rule);
 }
 
 /* Room for the window's controls on macOS. */
@@ -742,29 +792,37 @@ a:hover {
 .sidebar__brand {
   display: flex;
   align-items: baseline;
-  padding: 4px 18px 16px;
+  padding: 2px 18px 14px;
 }
 
+/* shadcn's sidebar: menu buttons 30px tall, regular weight, the open one on the accent. */
 .sidebar__nav {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   padding: 0 10px;
 }
 
 .sidebar__search {
-  height: 30px;
+  height: 32px;
   margin: 0 0 8px;
-  padding: 0 8px;
+  padding: 0 6px 0 9px;
   display: flex;
   align-items: center;
   gap: 8px;
-  border-radius: 6px;
-  border: 1px solid var(--rule);
-  background: var(--field);
-  color: var(--pencil);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  box-shadow: var(--shadow-xs);
+  color: var(--muted-foreground);
   text-align: left;
   cursor: text;
+  transition: border-color 0.15s;
+}
+
+:root[data-theme="dark"] .sidebar__search {
+  border-color: var(--input);
+  background: var(--input-fill);
 }
 
 .sidebar__search:hover {
@@ -776,30 +834,26 @@ a:hover {
   font-size: 13px;
 }
 
-.sidebar__search kbd {
-  color: var(--faint);
-}
-
 .sidebar__row {
   height: 30px;
   display: flex;
   align-items: center;
   gap: 9px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 8px;
   text-align: left;
-  color: var(--ink-2);
+  color: var(--foreground);
+  transition: background-color 0.12s;
 }
 
 .sidebar__row > svg {
   flex: none;
   width: 14px;
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .sidebar__row:hover:not(:disabled) {
-  background: var(--hover);
-  color: var(--ink);
+  background: var(--sidebar-accent);
 }
 
 .sidebar__label {
@@ -807,31 +861,31 @@ a:hover {
   min-width: 0;
   overflow: hidden;
   font-size: 13px;
-  font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 /* Shortcuts are there when you reach for the row, not on every line at once. */
-.sidebar__row kbd {
+.sidebar__row .ui-kbd {
   opacity: 0;
   transition: opacity 0.12s;
 }
 
-.sidebar__row:hover kbd,
-.sidebar__row:focus-visible kbd {
+.sidebar__row:hover .ui-kbd,
+.sidebar__row:focus-visible .ui-kbd {
   opacity: 1;
 }
 
 .sidebar__section {
-  margin-top: 18px;
-  padding: 0 10px 4px 18px;
+  height: 30px;
+  margin-top: 14px;
+  padding: 0 10px 0 18px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--pencil);
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 
 .tree {
@@ -840,7 +894,7 @@ a:hover {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   padding: 0 10px 12px;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar) transparent;
@@ -848,7 +902,7 @@ a:hover {
 
 .tree__empty {
   margin: 6px 8px;
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .tree__project {
@@ -857,20 +911,20 @@ a:hover {
   align-items: center;
   gap: 6px;
   padding: 0 6px;
-  border-radius: 6px;
-  color: var(--ink-2);
+  border-radius: 8px;
+  color: var(--foreground);
   cursor: pointer;
+  transition: background-color 0.12s;
 }
 
 .tree__project:hover {
-  background: var(--hover);
-  color: var(--ink);
+  background: var(--sidebar-accent);
 }
 
 .tree__name {
   flex: 1;
   min-width: 0;
-  font-weight: 700;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -880,7 +934,7 @@ a:hover {
   width: 14px;
   display: grid;
   place-items: center;
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .tree__rename {
@@ -888,19 +942,19 @@ a:hover {
   min-width: 0;
   height: 24px;
   padding: 0 6px;
-  border-radius: 5px;
-  border: 1px solid var(--blue);
-  background: var(--field);
+  border-radius: 6px;
+  border: 1px solid var(--ring);
+  background: var(--background);
   outline: none;
-  box-shadow: 0 0 0 3px var(--blue-wash-strong);
-  font-weight: 600;
+  box-shadow: 0 0 0 3px var(--ring-soft);
+  font-weight: 500;
 }
 
 .tree__count {
   min-width: 16px;
   text-align: right;
   font-size: 12px;
-  color: var(--pencil);
+  color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 
@@ -922,47 +976,53 @@ a:hover {
 .tree__confirm {
   height: 22px;
   padding: 0 8px;
-  border-radius: 5px;
-  background: var(--red);
+  border-radius: 6px;
+  background: var(--destructive);
   color: #fff;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
+/* A project's documents hang from a hairline, as shadcn's sub-menus do. */
 .tree__docs {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  margin: 0 0 6px;
+  gap: 2px;
+  margin: 2px 0 6px 13px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
 }
 
 .tree__doc {
-  min-height: 30px;
+  min-height: 28px;
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 0 6px 0 26px;
-  border-radius: 6px;
+  padding: 0 6px 0 8px;
+  border-radius: 8px;
   text-align: left;
-  color: var(--ink-2);
+  color: var(--muted-foreground);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
 }
 
 .tree__doc:hover {
-  background: var(--hover);
-  color: var(--ink);
+  background: var(--sidebar-accent);
+  color: var(--foreground);
 }
 
 .tree__doc.is-active {
-  background: var(--desk-deep);
-  color: var(--ink);
+  background: var(--sidebar-accent);
+  color: var(--foreground);
 }
 
 .tree__doc.is-active .tree__doc-title {
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .tree__doc--empty {
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .tree__doc-title {
@@ -980,32 +1040,43 @@ a:hover {
   padding: 0 5px;
   display: grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 6px;
   background: var(--blue);
   color: var(--on-blue);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .sidebar__footer {
   padding: 8px 10px 10px;
-  border-top: 1px solid var(--rule);
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
+.sidebar__account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar__account .sidebar__row--user {
+  flex: 1;
+  min-width: 0;
+}
+
 .sidebar__row--user {
-  height: 36px;
+  height: 40px;
+  padding: 0 8px 0 6px;
 }
 
 .sidebar__row--user > svg {
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .sidebar__row--update {
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .sidebar__row--update:disabled {
@@ -1098,28 +1169,6 @@ a:hover {
   color: var(--red);
 }
 
-.header-button {
-  height: 28px;
-  padding: 0 9px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-
-.header-button:hover {
-  background: var(--hover);
-  color: var(--ink);
-}
-
-.header-button--active {
-  background: var(--desk-deep);
-  color: var(--ink);
-}
-
 .doc-scroll {
   position: relative;
   flex: 1;
@@ -1150,6 +1199,11 @@ a:hover {
 .doc-head {
   min-width: 0;
   text-align: center;
+}
+
+.doc-head__title {
+  margin: 0;
+  font: inherit;
 }
 
 .doc-title {
@@ -1356,11 +1410,10 @@ button.gutter-status:hover {
   background: var(--hover);
 }
 
-@media (prefers-color-scheme: light) {
-  .block:not(.block--source):not(.block--suggested) .block__body:hover {
-    background: rgba(29, 32, 37, 0.028);
-  }
+:root[data-theme="light"] .block:not(.block--source):not(.block--suggested) .block__body:hover {
+  background: rgba(29, 32, 37, 0.028);
 }
+
 
 /* The passage the collaborator is asked about. */
 .block--selected .block__body,
@@ -1695,9 +1748,6 @@ button.gutter-status:hover {
 
 .empty-main h1 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ink);
 }
 
 .empty-main p {
@@ -1984,11 +2034,10 @@ button.gutter-status:hover {
   background: var(--red);
 }
 
-@media (prefers-color-scheme: dark) {
-  .severity--critical {
-    color: #1b1d21;
-  }
+:root[data-theme="dark"] .severity--critical {
+  color: #0a0a0a;
 }
+
 
 .code-block {
   border: 1px solid var(--rule);
@@ -2075,37 +2124,36 @@ button.gutter-status:hover {
   color: #a3372b;
 }
 
-@media (prefers-color-scheme: dark) {
-  .hljs-keyword,
-  .hljs-selector-tag,
-  .hljs-literal {
-    color: #c9a0f0;
-  }
-
-  .hljs-string,
-  .hljs-regexp {
-    color: #84d6a5;
-  }
-
-  .hljs-number,
-  .hljs-symbol,
-  .hljs-variable {
-    color: #e8bd70;
-  }
-
-  .hljs-title,
-  .hljs-section,
-  .hljs-built_in,
-  .hljs-type {
-    color: #93b4ef;
-  }
-
-  .hljs-attr,
-  .hljs-attribute,
-  .hljs-name {
-    color: #f0a196;
-  }
+:root[data-theme="dark"] .hljs-keyword,
+:root[data-theme="dark"] .hljs-selector-tag,
+:root[data-theme="dark"] .hljs-literal {
+  color: #c9a0f0;
 }
+
+:root[data-theme="dark"] .hljs-string,
+:root[data-theme="dark"] .hljs-regexp {
+  color: #84d6a5;
+}
+
+:root[data-theme="dark"] .hljs-number,
+:root[data-theme="dark"] .hljs-symbol,
+:root[data-theme="dark"] .hljs-variable {
+  color: #e8bd70;
+}
+
+:root[data-theme="dark"] .hljs-title,
+:root[data-theme="dark"] .hljs-section,
+:root[data-theme="dark"] .hljs-built_in,
+:root[data-theme="dark"] .hljs-type {
+  color: #93b4ef;
+}
+
+:root[data-theme="dark"] .hljs-attr,
+:root[data-theme="dark"] .hljs-attribute,
+:root[data-theme="dark"] .hljs-name {
+  color: #f0a196;
+}
+
 
 .doc-meta__source {
   display: block;
@@ -2121,7 +2169,7 @@ button.gutter-status:hover {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--desk);
+  background: var(--paper);
   border-left: 1px solid var(--rule);
 }
 
@@ -2145,8 +2193,8 @@ button.gutter-status:hover {
 
 .panel-title__name {
   font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--foreground);
   white-space: nowrap;
 }
 
@@ -2174,7 +2222,7 @@ button.gutter-status:hover {
 }
 
 .thread-switch:hover:not(:disabled),
-.thread-switch[aria-expanded="true"] {
+.thread-switch[data-state="open"] {
   background: var(--hover);
   color: var(--ink);
 }
@@ -2183,9 +2231,8 @@ button.gutter-status:hover {
   opacity: 1;
 }
 
-.thread-menu {
+.ui-menu.thread-menu {
   width: 300px;
-  left: -72px;
 }
 
 .thread-menu__title {
@@ -2203,34 +2250,43 @@ button.gutter-status:hover {
   flex: none;
 }
 
-.model-picker {
-  position: relative;
-  margin-right: 4px;
-}
-
+/* The model, as a pill in the collaborator's header: outlined like shadcn's outline button. */
 .model-pill {
   height: 28px;
   max-width: 156px;
   display: flex;
   align-items: center;
   gap: 7px;
+  margin-right: 4px;
   padding: 0 8px;
-  border-radius: 6px;
-  border: 1px solid var(--rule-strong);
-  background: var(--paper);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  box-shadow: var(--shadow-xs);
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 500;
+  color: var(--foreground);
+  transition: background-color 0.12s ease;
 }
 
 .model-pill:hover,
-.model-pill[aria-expanded="true"] {
-  border-color: var(--pencil);
+.model-pill[data-state="open"] {
+  background: var(--accent);
+}
+
+:root[data-theme="dark"] .model-pill {
+  border-color: var(--input);
+  background: var(--input-fill);
+}
+
+:root[data-theme="dark"] .model-pill:hover,
+:root[data-theme="dark"] .model-pill[data-state="open"] {
+  background: var(--accent);
 }
 
 .model-pill > svg:last-child {
   flex: none;
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .model-pill__model {
@@ -2240,22 +2296,17 @@ button.gutter-status:hover {
   text-overflow: ellipsis;
 }
 
-.model-menu {
+.ui-menu.model-menu {
   width: 308px;
 }
 
-.model-menu__group + .model-menu__group {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--rule-soft);
-}
-
-.model-menu__head {
+.ui-menu__label.model-menu__head {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px 4px;
-  font-weight: 700;
+  padding-top: 8px;
+  font-size: 12.5px;
+  color: var(--foreground);
 }
 
 .model-menu__state {
@@ -2264,8 +2315,8 @@ button.gutter-status:hover {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  font-weight: 500;
-  color: var(--pencil);
+  font-weight: 400;
+  color: var(--muted-foreground);
 }
 
 .model-menu__state .dot {
@@ -2282,28 +2333,10 @@ button.gutter-status:hover {
 }
 
 .model-menu__note {
-  margin: 2px 8px 8px 31px;
+  margin: 2px 8px 6px 30px;
   font-size: 12px;
   line-height: 1.45;
-  color: var(--pencil);
-}
-
-.model-menu__connect {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px 8px 31px;
-  font-size: 12.5px;
-}
-
-.model-menu__foot {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 2px;
-}
-
-.chatgpt-button {
-  gap: 7px;
+  color: var(--muted-foreground);
 }
 
 /* The conversation */
@@ -2362,11 +2395,19 @@ button.gutter-status:hover {
   text-align: center;
 }
 
+.thread-empty__agents {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
 .thread-empty__title {
   margin: 0;
   font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
 }
 
 .thread-empty p {
@@ -2374,7 +2415,7 @@ button.gutter-status:hover {
   margin: 0;
   font-size: 13px;
   line-height: 1.55;
-  color: var(--ink-2);
+  color: var(--muted-foreground);
 }
 
 .thread-empty__providers {
@@ -2417,19 +2458,29 @@ button.gutter-status:hover {
 }
 
 .suggestion {
-  padding: 9px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  box-shadow: var(--shadow-xs);
   font-size: 13px;
   line-height: 1.4;
   text-align: left;
-  color: var(--ink);
+  color: var(--foreground);
+  transition: background-color 0.12s ease;
 }
 
 .suggestion:hover {
-  border-color: var(--blue-line);
-  background: var(--blue-wash);
+  background: var(--accent);
+}
+
+:root[data-theme="dark"] .suggestion {
+  border-color: var(--input);
+  background: var(--input-fill);
+}
+
+:root[data-theme="dark"] .suggestion:hover {
+  background: var(--accent);
 }
 
 /* Each message settles in as it arrives. */
@@ -2507,14 +2558,11 @@ button.gutter-status:hover {
   min-height: 22px;
 }
 
+/* The avatar beside it says who wrote a reply, in the collaborator's blue; the name is plain. */
 .msg__author {
   font-size: 12.5px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.msg__author--ai {
-  color: var(--blue-text);
+  font-weight: 600;
+  color: var(--foreground);
 }
 
 .msg__mode {
@@ -2537,42 +2585,33 @@ button.gutter-status:hover {
   flex: 1;
 }
 
-.badge-auto {
-  height: 20px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--blue-wash-strong);
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--blue-text);
-  white-space: nowrap;
+/* Every reply says plainly that it is unchecked until Lean has checked it: an outline badge
+   (components/ui/badge) until then, a filled green one once it has. */
+.ui-badge.badge-unverified {
+  color: var(--muted-foreground);
 }
 
-/* Every reply says plainly that it is unchecked, until Lean has checked it. */
-.badge-unverified,
 .badge-lean {
-  height: 20px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 8px;
+  padding: 1px 7px;
   border-radius: 999px;
+  background: var(--green-wash);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--green);
   white-space: nowrap;
 }
 
-/* Hollow until Lean has checked it, filled once it has. */
-.badge-unverified {
-  border: 1px solid var(--rule-strong);
-  color: var(--pencil);
-}
-
-.badge-lean {
-  background: var(--green-wash);
-  color: var(--green);
+/* An agent, as a plush shape (Libraries.dev's fabric avatars): the collaborator a circle, each
+   seminar member a shape for its role. Drawn on a canvas; nothing clips it, since the shapes bob
+   a little past their box while they work. */
+.agent-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
 }
 
 .thinking {
@@ -2588,6 +2627,13 @@ button.gutter-status:hover {
   min-width: 0;
   font-size: 12.5px;
   color: var(--ink-2);
+}
+
+/* What an agent is doing, as one of the thinking orbs (yogesharc/thinking-orbs): dots on a sphere
+   that move as the work does. They draw in the text colour, quieter than the words beside them. */
+.working__orb {
+  flex: none;
+  color: var(--muted-foreground);
 }
 
 .working__text {
@@ -2625,12 +2671,6 @@ button.gutter-status:hover {
 
 .msg__actions .text-button:hover {
   color: var(--ink);
-}
-
-.msg__action {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
 }
 
 @media (hover: hover) {
@@ -3522,14 +3562,13 @@ button.gutter-status:hover {
   --member-4: #8a6a00;
 }
 
-@media (prefers-color-scheme: dark) {
-  .seminar {
-    --member-1: #c2aaf5;
-    --member-2: #7fd4dc;
-    --member-3: #f0a0c2;
-    --member-4: #e2c56b;
-  }
+:root[data-theme="dark"] .seminar {
+  --member-1: #c2aaf5;
+  --member-2: #7fd4dc;
+  --member-3: #f0a0c2;
+  --member-4: #e2c56b;
 }
+
 
 .seminar-members {
   display: flex;
@@ -3552,18 +3591,13 @@ button.gutter-status:hover {
   border-top: 1px solid var(--rule-soft);
 }
 
-.seminar-member__mark {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  margin-top: 5px;
-  border-radius: 2px;
-  background: var(--tint);
+/* The member's avatar, level with its role. One still waiting its turn stands back. */
+.seminar-member > .agent-avatar {
+  margin-top: -3px;
 }
 
-.seminar-member.is-waiting .seminar-member__mark {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--tint);
+.seminar-member.is-waiting > .agent-avatar {
+  opacity: 0.5;
 }
 
 .seminar-member__main {
@@ -3889,86 +3923,41 @@ button.gutter-status:hover {
   flex: 1;
 }
 
-.composer__add,
-.composer__more {
-  width: 30px;
-  height: 30px;
+/* The composer's round buttons: add on the left, more ways to ask beside Send. */
+.ui-button.composer__add,
+.ui-button.composer__more {
   border-radius: 50%;
-}
-
-.composer__add.is-open,
-.composer__more.is-open {
-  background: var(--hover);
-  color: var(--ink);
 }
 
 /* A setting in the composer's bar: what it is set to, and a menu to change it. */
 .composer-select {
-  height: 30px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 10px;
+  padding: 0 9px;
   border-radius: 999px;
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-2);
+  font-weight: 500;
+  color: var(--muted-foreground);
   white-space: nowrap;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
 }
 
 .composer-select > svg {
   flex: none;
-  color: var(--pencil);
 }
 
 .composer-select:hover,
-.composer-select.is-open {
-  background: var(--hover);
-  color: var(--ink);
+.composer-select[data-state="open"] {
+  background: var(--accent);
+  color: var(--foreground);
 }
 
-.composer-menu {
+.ui-menu.composer-menu {
   width: 296px;
-}
-
-.menu__item--described {
-  align-items: flex-start;
-  padding-top: 7px;
-  padding-bottom: 7px;
-}
-
-.menu__item--described .menu__check {
-  height: 19px;
-}
-
-.menu__text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.menu__name {
-  font-weight: 600;
-}
-
-.menu__note {
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
-  color: var(--pencil);
-}
-
-.menu__item:disabled .menu__note {
-  color: var(--faint);
-}
-
-.menu__empty {
-  margin: 0;
-  padding: 4px 8px 8px;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--pencil);
 }
 
 .context-menu__list {
@@ -3991,6 +3980,7 @@ button.gutter-status:hover {
   gap: 2px;
 }
 
+/* Send is the composer's primary button: ink on paper, round. */
 .send-button {
   width: 30px;
   height: 30px;
@@ -3998,15 +3988,16 @@ button.gutter-status:hover {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--blue);
-  color: var(--on-blue);
+  background: var(--primary);
+  color: var(--primary-foreground);
   transition:
     background-color 0.15s ease,
-    color 0.15s ease;
+    color 0.15s ease,
+    transform 0.1s ease;
 }
 
 .send-button:hover:not(:disabled) {
-  background: var(--blue-hover);
+  background: var(--primary-hover);
 }
 
 .send-button:active:not(:disabled) {
@@ -4014,8 +4005,8 @@ button.gutter-status:hover {
 }
 
 .send-button:disabled {
-  background: var(--hover-strong);
-  color: var(--faint);
+  background: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .composer__note {
@@ -4032,7 +4023,7 @@ button.gutter-status:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: var(--desk);
+  background: var(--paper);
   border-left: 1px solid var(--rule);
 }
 
@@ -4051,12 +4042,15 @@ button.gutter-status:hover {
   padding-top: 14px;
 }
 
-.panel-rail__pins .collab-glyph {
-  margin-bottom: 4px;
+.panel-rail__pins > .agent-avatar {
+  margin-bottom: 2px;
 }
 
 /* Dialogs ----------------------------------------------------------------- */
 
+/* Every dialog is on Radix (components/ui/modal), drawn as shadcn draws its dialog: a sheet
+   on a dimmed window, title and close button on top, Cancel and the action at the foot. The
+   overlay holds the dialog, centred. */
 .dialog-backdrop {
   position: fixed;
   inset: 0;
@@ -4064,8 +4058,14 @@ button.gutter-status:hover {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: var(--scrim);
-  animation: fade 0.12s ease-out;
+  overflow-y: auto;
+  background: var(--overlay);
+  animation: ui-fade-in 0.15s ease-out;
+}
+
+/* The dialog takes the focus as it opens; it needs no ring for that, its controls do. */
+.dialog-backdrop > [role="dialog"]:focus {
+  outline: none;
 }
 
 .dialog-backdrop--top {
@@ -4079,10 +4079,16 @@ button.gutter-status:hover {
   display: flex;
   flex-direction: column;
   border-radius: 12px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  box-shadow: var(--shadow-dialog);
-  animation: appear 0.14s ease-out;
+  border: 1px solid var(--border);
+  background: var(--background);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+  animation: ui-in 0.16s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* A dialog that is a form lays out its head, body and foot as if the form weren't there. */
+.dialog__form {
+  display: contents;
 }
 
 .dialog__head,
@@ -4091,12 +4097,12 @@ button.gutter-status:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 12px 12px 20px;
 }
 
 .dialog__head {
   justify-content: space-between;
-  border-bottom: 1px solid var(--rule-soft);
+  padding: 14px 14px 14px 24px;
+  border-bottom: 1px solid var(--border);
 }
 
 .dialog__head h2 {
@@ -4104,8 +4110,9 @@ button.gutter-status:hover {
   margin: 0;
   overflow: hidden;
   font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -4113,19 +4120,19 @@ button.gutter-status:hover {
 .dialog__body {
   min-height: 0;
   overflow-y: auto;
-  padding: 4px 20px 8px;
+  padding: 4px 24px 8px;
 }
 
 .dialog__foot {
   justify-content: flex-end;
-  padding-right: 16px;
-  border-top: 1px solid var(--rule-soft);
+  padding: 14px 16px;
+  border-top: 1px solid var(--border);
 }
 
 .dialog__error {
   margin: 8px 0;
   padding: 9px 12px;
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--red-line);
   background: var(--red-wash);
   font-size: 12.5px;
@@ -4134,11 +4141,11 @@ button.gutter-status:hover {
 }
 
 .settings-section {
-  padding: 18px 0 6px;
+  padding: 20px 0 6px;
 }
 
 .settings-section + .settings-section {
-  border-top: 1px solid var(--rule-soft);
+  border-top: 1px solid var(--border);
 }
 
 .settings-section h3 {
@@ -4147,20 +4154,47 @@ button.gutter-status:hover {
   gap: 8px;
   margin: 0 0 12px;
   font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--foreground);
 }
 
 .settings-section__tag {
-  height: 19px;
   display: inline-flex;
   align-items: center;
-  padding: 0 6px;
-  border-radius: 4px;
-  border: 1px solid var(--rule-strong);
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
   font-size: 11.5px;
-  font-weight: 600;
-  color: var(--pencil);
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--muted-foreground);
+}
+
+/* A setting with a control beside it, rather than a field under it: the appearance. */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.setting-row__text {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.setting-row__name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.setting-row__note {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
 }
 
 .field {
@@ -4172,30 +4206,44 @@ button.gutter-status:hover {
 
 .field > span {
   font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 500;
+  color: var(--foreground);
 }
 
+/* shadcn's input: a quiet box that takes a ring when focused. */
 .field input,
 .field textarea,
 .import-range input,
 .notation-lookup input {
   width: 100%;
-  padding: 7px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--rule-strong);
-  background: var(--field);
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--input);
+  background: var(--input-fill);
+  box-shadow: var(--shadow-xs);
   outline: none;
   font-size: 13px;
   line-height: 1.4;
+  color: var(--foreground);
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.field input::placeholder,
+.field textarea::placeholder,
+.import-range input::placeholder,
+.notation-lookup input::placeholder {
+  color: var(--muted-foreground);
 }
 
 .field input:focus,
 .field textarea:focus,
 .import-range input:focus,
 .notation-lookup input:focus {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-wash-strong);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px var(--ring-soft);
 }
 
 .field textarea {
@@ -4206,7 +4254,7 @@ button.gutter-status:hover {
 .field small {
   font-size: 12.5px;
   line-height: 1.5;
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .field code,
@@ -4371,8 +4419,8 @@ button.gutter-status:hover {
 }
 
 /* ChatGPT's own sign-in button: black on light, white on dark. */
-.account .chatgpt-button,
-.model-menu .chatgpt-button {
+.account .chatgpt-button {
+  gap: 7px;
   height: 34px;
   padding: 0 16px 0 13px;
   border-radius: 999px;
@@ -4382,32 +4430,22 @@ button.gutter-status:hover {
   font-size: 13px;
 }
 
-.model-menu .chatgpt-button {
-  height: 28px;
-  padding: 0 12px 0 10px;
-  font-size: 12.5px;
-}
-
-.account .chatgpt-button:hover:not(:disabled),
-.model-menu .chatgpt-button:hover:not(:disabled) {
+.account .chatgpt-button:hover:not(:disabled) {
   background: #2b2b2b;
   border-color: #2b2b2b;
 }
 
-@media (prefers-color-scheme: dark) {
-  .account .chatgpt-button,
-  .model-menu .chatgpt-button {
-    border-color: #fff;
-    background: #fff;
-    color: #000;
-  }
-
-  .account .chatgpt-button:hover:not(:disabled),
-  .model-menu .chatgpt-button:hover:not(:disabled) {
-    border-color: #e2e2e2;
-    background: #e2e2e2;
-  }
+:root[data-theme="dark"] .account .chatgpt-button {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
 }
+
+:root[data-theme="dark"] .account .chatgpt-button:hover:not(:disabled) {
+  border-color: #e2e2e2;
+  background: #e2e2e2;
+}
+
 
 .lean-setup {
   display: flex;
@@ -4547,25 +4585,27 @@ button.gutter-status:hover {
   color: var(--pencil);
 }
 
-/* Search: documents and commands (components/CommandPalette.tsx). */
+/* Search: documents and commands (components/CommandPalette.tsx), drawn as shadcn's command
+   menu: a search field over a list in groups, the item under the keys filled in. */
 .palette {
   width: min(580px, 100%);
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  box-shadow: var(--shadow-dialog);
-  animation: appear 0.14s ease-out;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+  animation: ui-in 0.16s cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 .palette__input {
-  height: 50px;
+  height: 46px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--rule-soft);
-  color: var(--pencil);
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
 }
 
 .palette__input input {
@@ -4574,37 +4614,42 @@ button.gutter-status:hover {
   border: 0;
   outline: none;
   background: transparent;
-  font-size: 15px;
-  color: var(--ink);
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.palette__input input::placeholder {
+  color: var(--muted-foreground);
 }
 
 .palette__list {
   max-height: 400px;
   overflow-y: auto;
-  padding: 4px 6px 8px;
+  padding: 4px;
 }
 
 .palette__group {
-  padding: 10px 10px 4px;
+  padding: 8px 8px 4px;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--pencil);
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 
 .palette__item {
   width: 100%;
-  height: 34px;
+  height: 32px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: 6px;
+  outline: none;
   text-align: left;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .palette__item.is-active {
-  background: var(--blue-wash);
+  background: var(--accent);
 }
 
 .palette__label {
@@ -4617,12 +4662,14 @@ button.gutter-status:hover {
 
 .palette__hint {
   font-size: 12.5px;
-  color: var(--pencil);
+  color: var(--muted-foreground);
 }
 
 .palette__empty {
-  margin: 14px 10px;
-  color: var(--pencil);
+  margin: 24px 8px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  text-align: center;
 }
 
 /* When Theoremis can't start, or is opened outside its window. */
@@ -4744,9 +4791,9 @@ button.gutter-status:hover {
   display: inline-grid;
   place-items: center;
   border-radius: 50%;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--border);
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -4755,19 +4802,19 @@ button.gutter-status:hover {
 }
 
 .welcome__steps li.is-done .welcome__step-n {
-  border-color: var(--blue-line);
-  color: var(--blue-text);
+  border-color: var(--foreground);
+  color: var(--foreground);
 }
 
 .welcome__steps li.is-current {
-  font-weight: 700;
-  color: var(--ink);
+  font-weight: 600;
+  color: var(--foreground);
 }
 
 .welcome__steps li.is-current .welcome__step-n {
-  border-color: var(--blue);
-  background: var(--blue);
-  color: var(--on-blue);
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .welcome__body {
@@ -4955,11 +5002,10 @@ button.gutter-status:hover {
   background: #fff;
 }
 
-@media (prefers-color-scheme: dark) {
-  .figure img {
-    box-shadow: 0 0 0 1px var(--rule);
-  }
+:root[data-theme="dark"] .figure img {
+  box-shadow: 0 0 0 1px var(--rule);
 }
+
 
 .markdown--ai .figure img {
   max-height: 280px;
@@ -5261,10 +5307,45 @@ button.gutter-status:hover {
   padding: 0 0 4px 24px;
 }
 
+/* shadcn/ui's slider on the native range input: a thin track filled up to the value, and a
+   white knob. The engine's own is drawn light even in the dark theme. */
 .graph-slider input[type="range"] {
   flex: 1;
   min-width: 80px;
-  accent-color: var(--blue);
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.graph-slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--primary) var(--fill, 0%), var(--input) var(--fill, 0%));
+}
+
+.graph-slider input[type="range"]::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 1px solid var(--primary);
+  background: #ffffff;
+  box-shadow: var(--shadow-sm);
+  appearance: none;
+  -webkit-appearance: none;
+  transition: box-shadow 0.15s;
+}
+
+.graph-slider input[type="range"]:hover::-webkit-slider-thumb,
+.graph-slider input[type="range"]:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--ring-soft);
+}
+
+.graph-slider input[type="range"]:focus-visible {
+  outline: none;
 }
 
 .graph-slider__bound {
@@ -5462,11 +5543,10 @@ button.gutter-status:hover {
   height: auto;
 }
 
-@media (prefers-color-scheme: dark) {
-  .drawing__paper {
-    box-shadow: 0 0 0 1px var(--rule);
-  }
+:root[data-theme="dark"] .drawing__paper {
+  box-shadow: 0 0 0 1px var(--rule);
 }
+
 
 /* In the document, the paper is as wide as its drawing, centred like a figure. */
 .markdown--doc .drawing__paper {
@@ -5799,7 +5879,8 @@ button.gutter-status:hover {
   gap: 6px;
 }
 
-/* Files dragged over the window: where they can go. */
+/* Files dragged over the window: where they can go, each zone a dashed card, after shadcn's
+   dropzones. The one under the files fills in. */
 .drop-overlay {
   position: fixed;
   inset: 0;
@@ -5807,49 +5888,72 @@ button.gutter-status:hover {
   display: grid;
   place-items: center;
   padding: 40px;
-  background: var(--scrim);
+  background: var(--overlay);
+  animation: ui-fade-in 0.12s ease-out;
 }
 
 .drop-overlay__zones {
-  width: min(1040px, 100%);
+  width: min(960px, 100%);
   display: flex;
-  gap: 16px;
+  gap: 12px;
 }
 
 .drop-zone {
   flex: 1;
-  min-height: 220px;
+  min-height: 200px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   padding: 24px;
   border-radius: 12px;
-  border: 2px dashed var(--rule-strong);
-  background: var(--paper);
+  border: 1.5px dashed var(--input);
+  background: var(--background);
+  box-shadow: var(--shadow-lg);
   text-align: center;
-  box-shadow: var(--shadow-float);
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+/* What is inside a zone takes no part in the drag, so the files are always over the zone. */
+.drop-zone * {
+  pointer-events: none;
 }
 
 .drop-zone.is-over {
-  border-color: var(--blue);
-  background: var(--blue-wash);
+  border-style: solid;
+  border-color: var(--foreground);
+  background: var(--accent);
+}
+
+.drop-zone__icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.drop-zone.is-over .drop-zone__icon {
+  background: var(--background);
 }
 
 .drop-zone__title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.drop-zone.is-over .drop-zone__title {
-  color: var(--blue-text);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
 }
 
 .drop-zone__text {
-  font-size: 13px;
-  color: var(--ink-2);
+  max-width: 220px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
 }
 
 /* The original an import came from, a page at a time. */
@@ -6297,6 +6401,15 @@ button.gutter-status:hover {
   --rule: #c8c8c8;
   --rule-soft: #ddd;
   --blue-text: #111;
+  --background: #fff;
+  --foreground: #111;
+  --card: #fff;
+  --popover: #fff;
+  --muted: #f4f4f4;
+  --muted-foreground: #555;
+  --accent: #f0f0f0;
+  --border: #c8c8c8;
+  --input: #c8c8c8;
   color-scheme: light;
   color: #111;
   background: #fff;

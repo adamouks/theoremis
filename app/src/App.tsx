@@ -15,6 +15,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { SourceViewer } from "./components/SourceViewer";
 import { Welcome, type WelcomeChoice } from "./components/Welcome";
+import { Button } from "./components/ui/button";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { api, errorMessage } from "./lib/api";
@@ -33,6 +34,7 @@ import { useImport } from "./lib/useImport";
 import { useLean } from "./lib/useLean";
 import { useUpdates } from "./lib/useUpdates";
 import { useWorkspace } from "./lib/useWorkspace";
+import { setThemeChoice, toggleTheme, useTheme, useThemeChoice } from "./lib/theme";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 const shortcut = (keys: string) => (isMac ? `⌘${keys}` : `Ctrl ${keys}`);
@@ -69,6 +71,8 @@ export default function App() {
 
   const [texMode, setTexMode] = useState(false);
   const [focus, setFocus] = useState(false);
+  const theme = useTheme();
+  const themeChoice = useThemeChoice();
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -187,30 +191,77 @@ export default function App() {
     setViewer(null);
   }, [doc?.id]);
 
-  // Files dragged over the window can be dropped to import them.
+  // Files dragged over the window can be dropped to import them, add them to this document, put
+  // them into the paragraph being edited or ask about them. The overlay shows while a drag of
+  // files is over the window. Whether it still is comes from the elements the drag has entered and
+  // not yet left, not from where a dragleave says it went: WebKit leaves that out, so a drag that
+  // only crossed from one element to another looked as if it had left, and the overlay closed
+  // under the files. A short wait before closing lets the next element's enter arrive.
   useEffect(() => {
     if (onboarding) return;
+    const inside = new Set<EventTarget>();
+    let shown = false;
+    let closing = 0;
+    let lastDrag = 0;
     const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
-    const onEnter = (e: DragEvent) => {
-      if (hasFiles(e)) {
-        e.preventDefault();
-        const active = document.activeElement;
-        dropEditor.current = active instanceof HTMLTextAreaElement && active.matches(".block__source") ? active : null;
-        setDragging(true);
-      }
-    };
-    const onOver = (e: DragEvent) => hasFiles(e) && e.preventDefault();
-    const onDrop = (e: DragEvent) => {
-      if (hasFiles(e)) e.preventDefault();
+    const end = () => {
+      window.clearTimeout(closing);
+      inside.clear();
+      shown = false;
       setDragging(false);
     };
+    const show = () => {
+      window.clearTimeout(closing);
+      lastDrag = Date.now();
+      if (shown) return;
+      shown = true;
+      // The paragraph open for editing as the drag came in, which can take images.
+      const active = document.activeElement;
+      dropEditor.current = active instanceof HTMLTextAreaElement && active.matches(".block__source") ? active : null;
+      setDragging(true);
+    };
+    const onEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      if (e.target) inside.add(e.target);
+      show();
+    };
+    const onOver = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      show();
+    };
+    const onLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      if (e.target) inside.delete(e.target);
+      // An element taken off the page while the drag was over it never hears that it left.
+      for (const el of inside) if (el instanceof Node && !el.isConnected) inside.delete(el);
+      if (inside.size === 0) {
+        window.clearTimeout(closing);
+        closing = window.setTimeout(end, 80);
+      }
+    };
+    const onDrop = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+      end();
+    };
+    // Should a drag end with no word of it, the next move of the mouse closes the overlay: the
+    // mouse doesn't report moving while it drags.
+    const onMove = () => shown && Date.now() - lastDrag > 250 && end();
     window.addEventListener("dragenter", onEnter);
     window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
     window.addEventListener("drop", onDrop);
+    window.addEventListener("dragend", end);
+    window.addEventListener("mousemove", onMove);
     return () => {
+      window.clearTimeout(closing);
       window.removeEventListener("dragenter", onEnter);
       window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
       window.removeEventListener("drop", onDrop);
+      window.removeEventListener("dragend", end);
+      window.removeEventListener("mousemove", onMove);
     };
   }, [onboarding]);
 
@@ -491,6 +542,9 @@ export default function App() {
         e.preventDefault();
         setPanelCollapsed((c) => !c);
         setFocus(false);
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        toggleTheme();
       } else if (mod && e.key.toLowerCase() === "l") {
         const blockId = blockAtSelection();
         if (blockId) {
@@ -549,6 +603,13 @@ export default function App() {
       hint: shortcut("\\"),
       run: () => setPanelCollapsed((c) => !c),
     },
+    {
+      id: "theme",
+      label: theme === "dark" ? "Switch to the light appearance" : "Switch to the dark appearance",
+      hint: shortcut("⇧D"),
+      run: toggleTheme,
+    },
+    ...(themeChoice !== "system" ? [{ id: "theme-system", label: "Follow the system’s appearance", run: () => setThemeChoice("system") }] : []),
     { id: "settings", label: "Settings", hint: shortcut(","), run: () => setSettingsOpen(true) },
   ];
 
@@ -629,150 +690,152 @@ export default function App() {
         />
       )}
 
-      {doc ? (
-        <DocumentView
-          doc={doc}
-          numbered={numbered}
-          projectName={project?.name ?? ""}
-          displayName={settings?.displayName ?? ""}
-          saveState={workspace.saveState}
-          texMode={texMode}
-          focus={focus}
-          insetForWindowControls={isMac && focus}
-          selectedBlockId={context?.blockId ?? null}
-          reveal={reveal}
-          pins={blockPins}
-          margins={margins}
-          shortcut={shortcut}
-          updateDoc={updateDoc}
-          onTexMode={setTexMode}
-          onToggleFocus={() => setFocus((f) => !f)}
-          onDelete={() => void workspace.deleteDocument(doc.id)}
-          onExport={() => void exportDoc()}
-          onEditNotation={() => setNotationOpen("macros")}
-          onShowHistory={() => setHistoryOpen(true)}
-          onShare={() => void shareDoc()}
-          references={references}
-          onPrint={() => void printDoc()}
-          onAsk={ask}
-          onAcceptSuggestion={acceptSuggestion}
-          onRejectSuggestion={rejectSuggestion}
-          onShowPage={doc.origin && doc.origin.kind !== "text" && doc.origin.files.length ? setViewer : undefined}
-          banner={
-            <>
-              <ImportBanner
-                doc={doc}
-                job={importer.job}
-                canContinue={hasModel && !importer.busy}
-                model={selected}
-                onStop={importer.stop}
-                onDismiss={importer.dismiss}
-                onContinue={continueImport}
-                onShowOriginal={setViewer}
-              />
-              {importError && (
-                <div className="import-banner import-banner--error" role="alert">
-                  <div className="import-banner__text">
-                    <span className="import-banner__title">{importError}</span>
-                  </div>
-                  <div className="import-banner__actions">
-                    <button type="button" className="text-button" onClick={() => setImportError(null)}>
-                      Dismiss
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
-          }
-        />
-      ) : (
-        <EmptyMain
-          loaded={workspace.loaded}
-          shortcut={shortcut}
-          onNew={() => newDocument()}
-          onImport={() => pickFiles("new")}
-        />
-      )}
-
-      {!focus &&
-        doc &&
-        (panelCollapsed ? (
-          <CollaboratorRail pins={pendingPins} onExpand={() => setPanelCollapsed(false)} shortcut={shortcut} />
-        ) : (
-          <Collaborator
+      <div className="workspace">
+        {doc ? (
+          <DocumentView
             doc={doc}
             numbered={numbered}
-            thread={thread}
-            context={context}
-            providers={providers}
-            lean={lean.status}
-            modelsLoading={modelsLoading}
-            model={selected}
-            hasModel={hasModel}
-            streamingMessageId={streamingHere}
-            busyElsewhere={!!streaming && !streamingHere}
+            projectName={project?.name ?? ""}
             displayName={settings?.displayName ?? ""}
-            pins={messagePins}
-            focusKey={composerFocus}
+            saveState={workspace.saveState}
+            texMode={texMode}
+            focus={focus}
+            insetForWindowControls={isMac && focus}
+            selectedBlockId={context?.blockId ?? null}
+            reveal={reveal}
+            pins={blockPins}
+            margins={margins}
             shortcut={shortcut}
-            vision={selectedVision}
-            dropped={composerDrop}
-            work={chosen}
-            canAct={canAct}
-            efforts={efforts}
-            effort={effort}
-            onSetEffort={setEffort}
-            onSetWork={setWork}
-            onUndoAgent={collab.undoAgent}
-            onSend={(mode, text, attachments) => selected && collab.send(doc.id, selected, mode, text, context, false, attachments, work, effort)}
-            onStop={collab.stop}
-            onRetry={(threadId) => selected && collab.retry(threadId, selected, work, effort)}
-            onNewThread={() => {
-              updateDoc((d: Doc) => ({ ...d, activeThreadId: undefined }), "meta");
-              setComposerFocus((k) => k + 1);
-            }}
-            onSelectThread={openThread}
-            onCollapse={() => setPanelCollapsed(true)}
-            onSetContext={setContext}
-            onShowBlock={(blockId) => setReveal({ blockId, edit: false, nonce: Date.now() })}
-            onAcceptRevision={collab.acceptRevision}
-            onEditRevision={(threadId, messageId) => {
-              const blockId = doc.threads.find((t) => t.id === threadId)?.messages.find((m) => m.id === messageId)?.revision?.blockId;
-              collab.acceptRevision(threadId, messageId);
-              if (blockId) setReveal({ blockId, edit: true, nonce: Date.now() });
-            }}
-            onRejectRevision={collab.rejectRevision}
-            onUndoRevision={collab.undoRevision}
-            onInsertSuggestion={collab.insertSuggestion}
-            onSelectModel={selectModel}
-            onRefreshModels={() => void refreshModels()}
-            onOpenSettings={() => setSettingsOpen(true)}
-            onLeanChecked={collab.recordLeanCheck}
-            onMarkVerified={(blockId) =>
-              updateDoc((d) => ({
-                ...d,
-                blocks: d.blocks.map((b) => (b.id === blockId ? { ...b, status: "verified", note: "checked in Lean" } : b)),
-              }))
+            updateDoc={updateDoc}
+            onTexMode={setTexMode}
+            onToggleFocus={() => setFocus((f) => !f)}
+            onDelete={() => void workspace.deleteDocument(doc.id)}
+            onExport={() => void exportDoc()}
+            onEditNotation={() => setNotationOpen("macros")}
+            onShowHistory={() => setHistoryOpen(true)}
+            onShare={() => void shareDoc()}
+            references={references}
+            onPrint={() => void printDoc()}
+            onAsk={ask}
+            onAcceptSuggestion={acceptSuggestion}
+            onRejectSuggestion={rejectSuggestion}
+            onShowPage={doc.origin && doc.origin.kind !== "text" && doc.origin.files.length ? setViewer : undefined}
+            banner={
+              <>
+                <ImportBanner
+                  doc={doc}
+                  job={importer.job}
+                  canContinue={hasModel && !importer.busy}
+                  model={selected}
+                  onStop={importer.stop}
+                  onDismiss={importer.dismiss}
+                  onContinue={continueImport}
+                  onShowOriginal={setViewer}
+                />
+                {importError && (
+                  <div className="import-banner import-banner--error" role="alert">
+                    <div className="import-banner__text">
+                      <span className="import-banner__title">{importError}</span>
+                    </div>
+                    <div className="import-banner__actions">
+                      <button type="button" className="text-button" onClick={() => setImportError(null)}>
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             }
-            onAddReference={async (paper) => {
-              const present = findReference(doc.bibliography, paper.id) ?? (paper.doi ? findReference(doc.bibliography, paper.doi) : undefined);
-              if (present) return present;
-              const bibtex = await api.lookupReference(paper.id);
-              // Added to the references as they are when the lookup comes back.
-              let key: string | undefined;
-              updateDoc((d) => {
-                const added = withReference(d.bibliography, bibtex);
-                if (!added) return d;
-                key = added.key;
-                return { ...d, bibliography: added.bibliography };
-              });
-              if (!key) throw new Error("The reference couldn’t be read.");
-              setNotice({ text: `Added to the references: cite it with \\cite{${key}}` });
-              return key;
-            }}
-            onFollowUp={(mode, text) => selected && collab.send(doc.id, selected, mode, text, null, false, [], work, effort)}
           />
-        ))}
+        ) : (
+          <EmptyMain
+            loaded={workspace.loaded}
+            shortcut={shortcut}
+            onNew={() => newDocument()}
+            onImport={() => pickFiles("new")}
+          />
+        )}
+
+        {!focus &&
+          doc &&
+          (panelCollapsed ? (
+            <CollaboratorRail pins={pendingPins} onExpand={() => setPanelCollapsed(false)} shortcut={shortcut} />
+          ) : (
+            <Collaborator
+              doc={doc}
+              numbered={numbered}
+              thread={thread}
+              context={context}
+              providers={providers}
+              lean={lean.status}
+              modelsLoading={modelsLoading}
+              model={selected}
+              hasModel={hasModel}
+              streamingMessageId={streamingHere}
+              busyElsewhere={!!streaming && !streamingHere}
+              displayName={settings?.displayName ?? ""}
+              pins={messagePins}
+              focusKey={composerFocus}
+              shortcut={shortcut}
+              vision={selectedVision}
+              dropped={composerDrop}
+              work={chosen}
+              canAct={canAct}
+              efforts={efforts}
+              effort={effort}
+              onSetEffort={setEffort}
+              onSetWork={setWork}
+              onUndoAgent={collab.undoAgent}
+              onSend={(mode, text, attachments) => selected && collab.send(doc.id, selected, mode, text, context, false, attachments, work, effort)}
+              onStop={collab.stop}
+              onRetry={(threadId) => selected && collab.retry(threadId, selected, work, effort)}
+              onNewThread={() => {
+                updateDoc((d: Doc) => ({ ...d, activeThreadId: undefined }), "meta");
+                setComposerFocus((k) => k + 1);
+              }}
+              onSelectThread={openThread}
+              onCollapse={() => setPanelCollapsed(true)}
+              onSetContext={setContext}
+              onShowBlock={(blockId) => setReveal({ blockId, edit: false, nonce: Date.now() })}
+              onAcceptRevision={collab.acceptRevision}
+              onEditRevision={(threadId, messageId) => {
+                const blockId = doc.threads.find((t) => t.id === threadId)?.messages.find((m) => m.id === messageId)?.revision?.blockId;
+                collab.acceptRevision(threadId, messageId);
+                if (blockId) setReveal({ blockId, edit: true, nonce: Date.now() });
+              }}
+              onRejectRevision={collab.rejectRevision}
+              onUndoRevision={collab.undoRevision}
+              onInsertSuggestion={collab.insertSuggestion}
+              onSelectModel={selectModel}
+              onRefreshModels={() => void refreshModels()}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onLeanChecked={collab.recordLeanCheck}
+              onMarkVerified={(blockId) =>
+                updateDoc((d) => ({
+                  ...d,
+                  blocks: d.blocks.map((b) => (b.id === blockId ? { ...b, status: "verified", note: "checked in Lean" } : b)),
+                }))
+              }
+              onAddReference={async (paper) => {
+                const present = findReference(doc.bibliography, paper.id) ?? (paper.doi ? findReference(doc.bibliography, paper.doi) : undefined);
+                if (present) return present;
+                const bibtex = await api.lookupReference(paper.id);
+                // Added to the references as they are when the lookup comes back.
+                let key: string | undefined;
+                updateDoc((d) => {
+                  const added = withReference(d.bibliography, bibtex);
+                  if (!added) return d;
+                  key = added.key;
+                  return { ...d, bibliography: added.bibliography };
+                });
+                if (!key) throw new Error("The reference couldn’t be read.");
+                setNotice({ text: `Added to the references: cite it with \\cite{${key}}` });
+                return key;
+              }}
+              onFollowUp={(mode, text) => selected && collab.send(doc.id, selected, mode, text, null, false, [], work, effort)}
+            />
+          ))}
+      </div>
 
       {paletteOpen && (
         <CommandPalette
@@ -840,6 +903,7 @@ export default function App() {
             setSettingsOpen(false);
             void refreshModels();
           }}
+          shortcut={shortcut}
         />
       )}
       {printJob && <PrintDocument key={printJob.id} job={printJob} onReady={onPrintReady} />}
@@ -877,9 +941,9 @@ export default function App() {
               {notice.action.label}
             </button>
           )}
-          <button type="button" className="icon-button" aria-label="Dismiss" onClick={() => setNotice(null)}>
+          <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={() => setNotice(null)}>
             <Close size={9} />
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -903,7 +967,7 @@ function EmptyMain({
     <main className="document document--empty" data-tauri-drag-region>
       {loaded && (
         <div className="empty-main">
-          <span className="wordmark wordmark--large">Theoremis</span>
+          <h1 className="wordmark wordmark--large">Theoremis</h1>
           <p>Open a document from the sidebar, start a new one, or import a paper or your notes.</p>
           <div className="empty-main__actions">
             <button type="button" className="button button--primary" onClick={onNew}>

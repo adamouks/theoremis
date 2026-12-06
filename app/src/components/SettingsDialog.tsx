@@ -6,7 +6,11 @@ import type { LeanApi } from "../lib/useLean";
 import type { Updates, UpdateStatus } from "../lib/useUpdates";
 import { ChatGptAccount } from "./ChatGptAccount";
 import { LeanSetup } from "./LeanSetup";
-import { Close, OllamaMark, OpenAILogo } from "./Icons";
+import { setThemeChoice, useThemeChoice } from "../lib/theme";
+import { Close, Monitor, Moon, OllamaMark, OpenAILogo, Sun } from "./Icons";
+import { Button } from "./ui/button";
+import { Modal, ModalTitle } from "./ui/modal";
+import { Segmented } from "./ui/segmented";
 
 interface Props {
   settings: Settings;
@@ -18,6 +22,8 @@ interface Props {
   onRestart: () => Promise<void>;
   onClose: () => void;
   onSaved: (settings: Settings) => void;
+  /** A shortcut as written on this computer, e.g. ⌘K or Ctrl K. */
+  shortcut: (keys: string) => string;
 }
 
 function updateLine(status: UpdateStatus): string {
@@ -39,6 +45,37 @@ function updateLine(status: UpdateStatus): string {
   }
 }
 
+/** Light, dark, or as the system is: the same choice as the switch at the foot of the sidebar. */
+function AppearanceSection({ shortcut }: { shortcut: (keys: string) => string }) {
+  const choice = useThemeChoice();
+  const keys = shortcut("⇧D");
+  return (
+    <section className="settings-section">
+      <h3>Appearance</h3>
+      <div className="setting-row">
+        <div className="setting-row__text">
+          <span className="setting-row__name">Theme</span>
+          <span className="setting-row__note">
+            {choice === "system"
+              ? `Follows your system. ${keys} switches between light and dark.`
+              : `Always ${choice}. ${keys} switches to ${choice === "dark" ? "light" : "dark"}.`}
+          </span>
+        </div>
+        <Segmented
+          label="Theme"
+          value={choice}
+          onChange={setThemeChoice}
+          options={[
+            { value: "system", label: <><Monitor size={13} />System</> },
+            { value: "light", label: <><Sun size={13} />Light</> },
+            { value: "dark", label: <><Moon size={13} />Dark</> },
+          ]}
+        />
+      </div>
+    </section>
+  );
+}
+
 function LeanSection({ lean }: { lean: LeanApi }) {
   return (
     <section className="settings-section">
@@ -51,7 +88,7 @@ function LeanSection({ lean }: { lean: LeanApi }) {
   );
 }
 
-export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChange, onRestart, onClose, onSaved }: Props) {
+export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChange, onRestart, onClose, onSaved, shortcut }: Props) {
   const [displayName, setDisplayName] = useState(settings.displayName);
   const [ollamaBaseUrl, setOllamaBaseUrl] = useState(settings.ollamaBaseUrl);
   const [systemPrompt, setSystemPrompt] = useState(settings.systemPrompt);
@@ -61,12 +98,6 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
   // Lean may have been installed or removed outside Theoremis since the last look.
   const refreshLean = lean.refresh;
   useEffect(() => void refreshLean(), [refreshLean]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -86,13 +117,13 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
   };
 
   return (
-    <div className="dialog-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="dialog" onSubmit={submit} aria-labelledby="settings-title">
+    <Modal onClose={onClose} className="dialog">
+      <form className="dialog__form" onSubmit={submit}>
         <header className="dialog__head">
-          <h2 id="settings-title">Settings</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close settings">
+          <ModalTitle>Settings</ModalTitle>
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close settings">
             <Close size={12} />
-          </button>
+          </Button>
         </header>
 
         <div className="dialog__body">
@@ -108,6 +139,8 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
               <small>Shown on your documents and on what you ask the collaborator.</small>
             </label>
           </section>
+
+          <AppearanceSection shortcut={shortcut} />
 
           <section className="settings-section">
             <h3>
@@ -196,15 +229,15 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
         </div>
 
         <footer className="dialog__foot">
-          <button type="button" className="text-button" onClick={onClose}>
+          <Button variant="outline" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" className="button button--primary" disabled={saving}>
+          </Button>
+          <Button type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save"}
-          </button>
+          </Button>
         </footer>
       </form>
-    </div>
+    </Modal>
   );
 }
 
