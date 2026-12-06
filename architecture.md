@@ -654,16 +654,15 @@ someone with access to the unlocked user account. The vault's key is in that use
 
 ## The site
 
-`site/` is theoremis.com: one static page built with Vite from the landing design, with
-hover styles in `hover.css`, and Download buttons (`download.ts`). The hero is the app's window
-replaying a review, in `hero.css` (the app's own tokens and sizes) and `main.ts` (the script);
-when the app's interface changes, the hero should change with it. Its orb is drawn by
-`orb.ts` with the Thinking Orbs engine vendored in `app/src/vendor`, the one place the site
-uses the app's code. The buttons ask GitHub's API for the latest release
-and pick the installer for the visitor's OS and architecture, falling back to the releases
-page. Its figures are HTML with live KaTeX, like the app, except the 3D surface in §5, an SVG
-drawn by `site/scripts/draw-surface.py`. Vercel builds it from `vercel.json` on every push to
-`main`. It shares nothing with the app at runtime.
+`site/` is theoremis.com: one static page built with Vite. `index.html` is the page and
+`src/site.css` its styles, on the app's own tokens: the same colours, Computer Modern headings
+and Atkinson Hyperlegible Next text, light or dark as the system is. Its pictures of the app are
+screenshots in `src/images`, each at twice its displayed size with a 1x copy, in light and dark;
+when the app's interface changes, they should be retaken. The page's mathematics is typeset by
+KaTeX when the site is built (`vite.config.ts`), so visitors load no script for it. The Download
+buttons (`download.ts`) ask GitHub's API for the latest release and pick the installer for the
+visitor's OS and architecture, falling back to the releases page. Vercel builds it from
+`vercel.json` on every push to `main`. It shares no code with the app.
 
 ## Build, release and updates
 

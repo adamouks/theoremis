@@ -8,7 +8,10 @@ Explore conjectures, write mathematics, and collaborate with AI **inside your do
 
 [**Download Theoremis →**](https://theoremis.com) · [Latest release](https://github.com/adamouks/theoremis/releases/latest) · [Explore the source](app/)
 
-![The Theoremis workspace showing numbered equations and an AI collaborator reviewing a proof step](docs/screenshot.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img alt="The Theoremis workspace showing numbered equations and an AI collaborator reviewing a proof step" src="docs/screenshot.png">
+</picture>
 
 > [!NOTE]
 > **Public beta:** ChatGPT, Ollama and Lean 4 checking are available, but the workflows are still evolving. Keep backups of important work and review AI suggestions before accepting them.
@@ -120,6 +123,6 @@ These are planned capabilities, not promises of release dates.
 
 Theoremis is free and open source under the [MIT License](LICENSE). Contributions, bug reports, and feedback are welcome through [GitHub Issues](https://github.com/adamouks/theoremis/issues).
 
-The website's orb is code from [Libraries.dev](https://github.com/Jakubantalik/Libraries.dev) (MIT), and parts of the collaborator follow patterns from [Vercel AI Elements](https://github.com/vercel/ai-elements) (Apache-2.0) and [Prompt Kit](https://github.com/ibelick/prompt-kit) (MIT). Their notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Parts of the collaborator follow patterns from [Vercel AI Elements](https://github.com/vercel/ai-elements) (Apache-2.0) and [Prompt Kit](https://github.com/ibelick/prompt-kit) (MIT). Their notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 **[Try Theoremis](https://theoremis.com) · [Download installers](https://github.com/adamouks/theoremis/releases/latest)**

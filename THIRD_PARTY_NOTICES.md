@@ -3,39 +3,6 @@
 Theoremis is licensed under the [MIT License](LICENSE). These parts come from other projects and
 keep their own licenses.
 
-## Thinking Orbs (Libraries.dev)
-
-`app/src/vendor/thinking-orbs/` is a copy of `packages/thinking-orbs/src` from
-[Libraries.dev](https://github.com/Jakubantalik/Libraries.dev) at revision
-`422180dd7a5ac646c85deedc65500c4a74339127`, as distributed by
-[Agents Kit](https://github.com/agents-ui/agents-kit) (revision
-`d84eceae9f3d292ed1e0ed976bb18ba45d82d19e`). It draws the orb on the website (`site/`). One
-parameter is renamed; see `app/src/vendor/README.md`.
-
-```
-MIT License
-
-Copyright (c) 2026 Jakub Antalik
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
 ## Vercel AI Elements
 
 The collaborator's reasoning disclosure (opening while a model reasons, closing when it answers,
