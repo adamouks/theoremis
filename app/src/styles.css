@@ -25,6 +25,7 @@
   --rule: #d8dce2;
   --rule-soft: #e7eaee;
   --rule-strong: #c3c9d1;
+  --rule-focus: #9ba2ac; /* the composer you are typing in */
 
   /* Text */
   --ink: #1d2025;
@@ -85,6 +86,7 @@
     --rule: #30343b;
     --rule-soft: #272a30;
     --rule-strong: #40454d;
+    --rule-focus: #5d636d;
 
     --ink: #e6e8eb;
     --ink-2: #c6cbd2;
@@ -1872,6 +1874,11 @@ button.gutter-status:hover {
   font-weight: 700;
 }
 
+/* Code in a reply rounds like the cards around it. */
+.markdown--ai .code-block {
+  border-radius: 12px;
+}
+
 .markdown--ai :is(h1, h2, h3, h4) {
   margin: 1em 0 0.35em;
   font-size: 14px;
@@ -2306,31 +2313,32 @@ button.gutter-status:hover {
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  padding: 18px 18px 24px;
+  gap: 24px;
+  padding: 20px 18px 28px;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar) transparent;
 }
 
 .jump-latest {
   position: absolute;
-  left: calc(50% - 15px);
-  bottom: 12px;
+  left: calc(50% - 16px);
+  bottom: 14px;
   z-index: 3;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1px solid var(--rule-strong);
+  border: 1px solid var(--rule);
   background: var(--paper);
-  box-shadow: var(--shadow-float);
+  box-shadow: 0 2px 8px rgba(22, 28, 38, 0.1);
   color: var(--ink-2);
+  animation: fade 0.15s ease-out;
 }
 
 .jump-latest:hover {
+  border-color: var(--rule-strong);
   color: var(--ink);
-  border-color: var(--pencil);
 }
 
 .thread-empty {
@@ -2346,7 +2354,7 @@ button.gutter-status:hover {
 
 .thread-empty__title {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -2399,8 +2407,8 @@ button.gutter-status:hover {
 }
 
 .suggestion {
-  padding: 8px 12px;
-  border-radius: 8px;
+  padding: 9px 14px;
+  border-radius: 12px;
   border: 1px solid var(--rule);
   background: var(--paper);
   font-size: 13px;
@@ -2414,10 +2422,12 @@ button.gutter-status:hover {
   background: var(--blue-wash);
 }
 
+/* Each message settles in as it arrives. */
 .msg {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  animation: appear 0.16s ease-out;
 }
 
 /* Your side of the conversation sits to the right, on the desk's darker tone. */
@@ -2428,8 +2438,8 @@ button.gutter-status:hover {
 
 .msg__question {
   max-width: 92%;
-  padding: 9px 13px;
-  border-radius: 12px 12px 4px 12px;
+  padding: 9px 14px;
+  border-radius: 18px;
   background: var(--desk-deep);
 }
 
@@ -2438,7 +2448,7 @@ button.gutter-status:hover {
   width: 92%;
   display: flex;
   flex-direction: column;
-  border-radius: 8px;
+  border-radius: 12px;
   border: 1px solid var(--rule);
   background: var(--paper);
   text-align: left;
@@ -2518,11 +2528,11 @@ button.gutter-status:hover {
 }
 
 .badge-auto {
-  height: 19px;
+  height: 20px;
   display: inline-flex;
   align-items: center;
-  padding: 0 6px;
-  border-radius: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
   background: var(--blue-wash-strong);
   font-size: 11.5px;
   font-weight: 700;
@@ -2537,15 +2547,16 @@ button.gutter-status:hover {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 7px;
-  border-radius: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
 }
 
+/* Hollow until Lean has checked it, filled once it has. */
 .badge-unverified {
-  border: 1px dashed var(--rule-strong);
+  border: 1px solid var(--rule-strong);
   color: var(--pencil);
 }
 
@@ -2578,7 +2589,7 @@ button.gutter-status:hover {
 
 .msg__error {
   padding: 9px 12px;
-  border-radius: 6px;
+  border-radius: 12px;
   border: 1px solid var(--red-line);
   background: var(--red-wash);
   font-size: 12.5px;
@@ -2587,12 +2598,15 @@ button.gutter-status:hover {
   overflow-wrap: anywhere;
 }
 
+/* Under a reply: copy it, ask again, or take it into the document. An earlier reply keeps its
+   actions out of the way until you reach for them. */
 .msg__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  margin: -4px 0 0 -8px;
+  margin: -6px 0 0 -6px;
+  transition: opacity 0.15s ease;
 }
 
 .msg__actions .text-button {
@@ -2603,13 +2617,30 @@ button.gutter-status:hover {
   color: var(--ink);
 }
 
+.msg__action {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+@media (hover: hover) {
+  .msg--ai:not(.is-last) .msg__actions {
+    opacity: 0;
+  }
+
+  .msg--ai:hover .msg__actions,
+  .msg--ai:focus-within .msg__actions {
+    opacity: 1;
+  }
+}
+
 .status-row {
-  min-height: 34px;
+  min-height: 36px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 12px;
-  border-radius: 8px;
+  padding: 7px 14px;
+  border-radius: 12px;
   border: 1px solid var(--rule);
   background: var(--paper);
   font-size: 12.5px;
@@ -2695,7 +2726,7 @@ button.gutter-status:hover {
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 12px;
   border: 1px solid var(--rule);
   background: var(--paper);
 }
@@ -2751,7 +2782,7 @@ button.gutter-status:hover {
   max-height: 260px;
   overflow: auto;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .diff__row--original .diff__body {
@@ -2775,7 +2806,7 @@ button.gutter-status:hover {
   max-height: 320px;
   overflow: auto;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--blue-wash);
 }
 
@@ -2801,7 +2832,7 @@ button.gutter-status:hover {
 
 .attachment {
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 12px;
   border: 1px solid var(--rule);
   background: var(--paper);
 }
@@ -3078,7 +3109,7 @@ button.gutter-status:hover {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-radius: 8px;
+  border-radius: 12px;
   border: 1px solid var(--rule);
   background: var(--paper);
 }
@@ -3222,7 +3253,7 @@ button.gutter-status:hover {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-radius: 8px;
+  border-radius: 12px;
   border: 1px solid var(--rule);
   background: var(--paper);
 }
@@ -3304,25 +3335,32 @@ button.gutter-status:hover {
   padding: 10px 14px 12px;
 }
 
+/* One rounded surface: what you are asking about, the question, and how to send it. Typing in it
+   firms its edge rather than ringing it in blue. */
 .composer {
   display: flex;
   flex-direction: column;
-  border-radius: 10px;
-  border: 1px solid var(--rule-strong);
+  gap: 2px;
+  padding: 6px;
+  border-radius: 18px;
+  border: 1px solid var(--rule);
   background: var(--paper);
-  box-shadow: 0 1px 2px rgba(22, 28, 38, 0.05);
+  box-shadow: 0 1px 3px rgba(22, 28, 38, 0.05);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .composer.is-focused {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-wash-strong);
+  border-color: var(--rule-focus);
+  box-shadow: 0 2px 10px rgba(22, 28, 38, 0.08);
 }
 
 .composer__attached {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 8px 8px 0;
+  padding: 2px 2px 0;
 }
 
 .chip {
@@ -3331,8 +3369,8 @@ button.gutter-status:hover {
   align-items: center;
   gap: 6px;
   max-width: 100%;
-  padding: 0 4px 0 8px;
-  border-radius: 6px;
+  padding: 0 4px 0 9px;
+  border-radius: 10px;
   font-size: 12.5px;
   white-space: nowrap;
 }
@@ -3357,7 +3395,7 @@ button.gutter-status:hover {
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 4px;
+  border-radius: 50%;
   color: inherit;
   opacity: 0.75;
 }
@@ -3376,7 +3414,7 @@ button.gutter-status:hover {
   gap: 6px;
   overflow: hidden;
   padding: 0 5px 0 0;
-  border-radius: 6px;
+  border-radius: 10px;
   border: 1px solid var(--rule);
   background: var(--desk);
   font-size: 12px;
@@ -3425,9 +3463,9 @@ button.gutter-status:hover {
 }
 
 .composer__warning {
-  margin: 8px 12px 0;
+  margin: 2px 2px 0;
   padding: 7px 10px;
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--amber-wash);
   font-size: 12px;
   line-height: 1.45;
@@ -3437,8 +3475,8 @@ button.gutter-status:hover {
 .composer__input {
   display: block;
   width: 100%;
-  min-height: 48px;
-  padding: 11px 12px 4px;
+  min-height: 42px;
+  padding: 6px 8px 4px;
   border: 0;
   outline: none;
   resize: none;
@@ -3456,26 +3494,33 @@ button.gutter-status:hover {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 4px 8px 8px 6px;
 }
 
 .composer__spacer {
   flex: 1;
 }
 
-.composer__add.is-open {
+.composer__add,
+.composer__more {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.composer__add.is-open,
+.composer__more.is-open {
   background: var(--hover);
   color: var(--ink);
 }
 
 /* A setting in the composer's bar: what it is set to, and a menu to change it. */
 .composer-select {
-  height: 28px;
+  height: 30px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 8px;
-  border-radius: 6px;
+  padding: 0 10px;
+  border-radius: 999px;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink-2);
@@ -3549,26 +3594,39 @@ button.gutter-status:hover {
   text-overflow: ellipsis;
 }
 
-/* Send, with the other ways to ask on its menu. */
-.split-button {
+/* Send, with the other ways to ask on the menu beside it. It stays grey until there is
+   something to send, and turns to Stop while a reply is coming. */
+.send-group {
   display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
-.split-button__main {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+.send-button {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--on-blue);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
-.split-button__more {
-  width: 26px;
-  padding: 0;
-  margin-left: 1px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+.send-button:hover:not(:disabled) {
+  background: var(--blue-hover);
 }
 
-.composer__stop {
-  gap: 6px;
+.send-button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.send-button:disabled {
+  background: var(--hover-strong);
+  color: var(--faint);
 }
 
 .composer__note {

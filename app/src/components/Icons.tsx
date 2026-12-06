@@ -187,6 +187,12 @@ export const ArrowUp = (p: IconProps) => (
   </Icon>
 );
 
+export const ArrowDown = (p: IconProps) => (
+  <Icon size={12} viewBox="0 0 12 12" strokeWidth={1.6} {...p}>
+    <path d="M6 2v7.5M2.75 6.5 6 9.75 9.25 6.5" />
+  </Icon>
+);
+
 export const StopSquare = (p: IconProps) => (
   <svg width={p.size ?? 10} height={p.size ?? 10} viewBox="0 0 10 10" aria-hidden="true">
     <rect x="1.5" y="1.5" width="7" height="7" rx="1.2" fill="currentColor" />

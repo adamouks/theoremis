@@ -32,13 +32,13 @@ import { Sources } from "./ai/Sources";
 import { Working } from "./ai/Working";
 import { AutoTextarea } from "./AutoTextarea";
 import type { Pin } from "./Block";
-import { Check, ChevronDown, Close, CollaboratorGlyph, Copy, ImportFile, PanelRight, Paperclip, PlusLarge, Retry, StatusGlyph, StopSquare } from "./Icons";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Close, CollaboratorGlyph, Copy, ImportFile, More, PanelRight, Paperclip, PlusLarge, Retry, StatusGlyph, StopSquare } from "./Icons";
 import { LeanCheckPanel } from "./LeanCheck";
 import { Markdown, MediaContext, type CodeFooter } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
 import { useMenu } from "./useMenu";
 
-/** The ways to ask besides a plain question, offered on the Send button's menu. */
+/** The ways to ask besides a plain question, offered on the menu beside Send. */
 const COMPOSER_MODES: Mode[] = ["gaps", "challenge", "explore", "formalize", "literature"];
 
 const MODE_NOTES: Partial<Record<Mode, string>> = {
@@ -264,7 +264,7 @@ export function Collaborator(props: Props) {
               scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
             }}
           >
-            <ChevronDown size={12} />
+            <ArrowDown />
           </button>
         )}
       </div>
@@ -495,7 +495,7 @@ function AssistantMessage({
     ) : null;
 
   return (
-    <section className={`msg msg--ai${streaming ? " is-streaming" : ""}`}>
+    <section className={`msg msg--ai${streaming ? " is-streaming" : ""}${isLast ? " is-last" : ""}`}>
       <div className="msg__head">
         <span className="msg__author msg__author--ai">Collaborator</span>
         {/* A plain question goes without saying; an Auto or Seminar reply's effort is in its summary. */}
@@ -635,7 +635,9 @@ function AssistantMessage({
           {message.content && (
             <button
               type="button"
-              className="text-button"
+              className="icon-button msg__action"
+              aria-label={copied ? "Copied" : "Copy"}
+              title={copied ? "Copied" : "Copy"}
               onClick={async () => {
                 await navigator.clipboard.writeText(message.content);
                 setCopied(true);
@@ -643,13 +645,11 @@ function AssistantMessage({
               }}
             >
               {copied ? <Check /> : <Copy />}
-              {copied ? "Copied" : "Copy"}
             </button>
           )}
           {isLast && canRetry && !liveChanges && (
-            <button type="button" className="text-button" onClick={() => actions.onRetry(thread.id)}>
+            <button type="button" className="icon-button msg__action" aria-label="Retry" title="Retry" onClick={() => actions.onRetry(thread.id)}>
               <Retry />
-              Retry
             </button>
           )}
         </div>
@@ -985,24 +985,14 @@ function Composer({
           <EffortMenu efforts={efforts} value={effort} onChange={onSetEffort} />
           <span className="composer__spacer" />
           {streaming ? (
-            <button type="button" className="button button--small composer__stop" onClick={onStop}>
-              <StopSquare />
-              Stop
+            <button type="button" className="send-button" aria-label="Stop" title="Stop" onClick={onStop}>
+              <StopSquare size={12} />
             </button>
           ) : (
-            <div className="split-button menu-anchor" ref={sendMenu.ref}>
+            <div className="send-group menu-anchor" ref={sendMenu.ref}>
               <button
                 type="button"
-                className="button button--primary button--small split-button__main"
-                title={`Send (${shortcut("↵")})`}
-                disabled={blocked || (!text.trim() && !ready.length)}
-                onClick={() => send("ask")}
-              >
-                Send
-              </button>
-              <button
-                type="button"
-                className="button button--primary button--small split-button__more"
+                className={`icon-button composer__more${sendMenu.open ? " is-open" : ""}`}
                 aria-haspopup="menu"
                 aria-expanded={sendMenu.open}
                 aria-label="More ways to ask"
@@ -1010,7 +1000,17 @@ function Composer({
                 disabled={!hasModel || busyElsewhere || reading || !subject}
                 onClick={() => sendMenu.setOpen((o) => !o)}
               >
-                <ChevronDown size={10} />
+                <More />
+              </button>
+              <button
+                type="button"
+                className="send-button"
+                aria-label="Send"
+                title={`Send (${shortcut("↵")})`}
+                disabled={blocked || (!text.trim() && !ready.length)}
+                onClick={() => send("ask")}
+              >
+                <ArrowUp size={14} />
               </button>
               {sendMenu.open && (
                 <div className="menu menu--up menu--right composer-menu" role="menu">
