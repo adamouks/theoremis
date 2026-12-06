@@ -253,7 +253,17 @@ export type AgentStep =
       blockId?: string;
       /** Lean accepted a proof of the block and it was marked verified. */
       verified?: boolean;
+      /** Where its changes start in the reply's list of changes, and how many it made. */
+      changed?: [number, number];
+      /** What it produced, shown with it (components/ai/ToolViews.tsx). */
+      view?: ToolView;
     };
+
+/** What a tool step shows besides what it did: what Lean said, the graph it read, the papers it found. */
+export type ToolView =
+  | { kind: "lean"; code: string; check: LeanCheck }
+  | { kind: "graph"; code: string; dim: 2 | 3 }
+  | { kind: "papers"; papers: Paper[] };
 
 /**
  * A reply in Seminar mode: the chair convenes a few members, each with one objective, who work

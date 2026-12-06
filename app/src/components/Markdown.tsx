@@ -124,6 +124,8 @@ export interface PrintPictures {
 export const GraphContext = createContext<{
   editable: boolean;
   compact: boolean;
+  /** Graphs start with their expressions folded away. */
+  folded?: boolean;
   onChange?: (before: string, after: string) => void;
   print?: PrintPictures;
 }>({
@@ -169,7 +171,7 @@ function PrintedGraph({ code, dim, pictures }: { code: string; dim: 2 | 3; pictu
 }
 
 function GraphFence({ language, code }: { language: "graph" | "graph3d"; code: string }) {
-  const { editable, compact, onChange, print } = useContext(GraphContext);
+  const { editable, compact, folded, onChange, print } = useContext(GraphContext);
   if (print) return <PrintedGraph code={code} dim={language === "graph3d" ? 3 : 2} pictures={print} />;
   return (
     <GraphBlock
@@ -177,6 +179,7 @@ function GraphFence({ language, code }: { language: "graph" | "graph3d"; code: s
       dim={language === "graph3d" ? 3 : 2}
       editable={editable && !!onChange}
       compact={compact}
+      folded={folded}
       onChange={(next) => onChange?.(code, next)}
     />
   );

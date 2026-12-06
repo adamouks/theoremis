@@ -35,6 +35,12 @@ export const ChevronRight = (p: IconProps) => (
   </Icon>
 );
 
+export const ChevronLeft = (p: IconProps) => (
+  <Icon size={12} viewBox="0 0 12 12" {...p}>
+    <path d="M7.5 3 4.5 6l3 3" />
+  </Icon>
+);
+
 export const UpDown = (p: IconProps) => (
   <Icon size={12} viewBox="0 0 12 12" {...p}>
     <path d="M3.5 4.75 6 2.25l2.5 2.5M3.5 7.25 6 9.75l2.5-2.5" />
@@ -59,6 +65,14 @@ export const ImportFile = (p: IconProps) => (
   <Icon size={12} viewBox="0 0 12 12" {...p}>
     <path d="M7 1.75H3.25a.75.75 0 0 0-.75.75v7a.75.75 0 0 0 .75.75h5.5a.75.75 0 0 0 .75-.75V4.25L7 1.75Z" />
     <path d="M6 5v3.25M4.75 7 6 8.25 7.25 7" />
+  </Icon>
+);
+
+/** A page of text: a file read as text. */
+export const FileText = (p: IconProps) => (
+  <Icon size={12} viewBox="0 0 12 12" {...p}>
+    <path d="M7 1.75H3.25a.75.75 0 0 0-.75.75v7a.75.75 0 0 0 .75.75h5.5a.75.75 0 0 0 .75-.75V4.25L7 1.75Z" />
+    <path d="M4.5 6h3M4.5 8h2" />
   </Icon>
 );
 

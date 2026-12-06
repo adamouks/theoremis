@@ -48,7 +48,7 @@ export function Sources({
       {open && count > 0 && (
         <ol className="sources__list">
           {literature.papers.map((paper, i) => (
-            <Source key={paper.id} n={i + 1} paper={paper} present={findReference(bibliography, paper.id) ?? (paper.doi ? findReference(bibliography, paper.doi) : undefined)} onAdd={onAdd} />
+            <Source key={paper.id} n={i + 1} paper={paper} present={referenceKey(bibliography, paper)} onAdd={onAdd} />
           ))}
         </ol>
       )}
@@ -56,12 +56,56 @@ export function Sources({
   );
 }
 
-function Source({ n, paper, present, onAdd }: { n: number; paper: Paper; present?: string; onAdd: (paper: Paper) => Promise<string> }) {
+/** The key a paper has in the document's references, if it's there. */
+export function referenceKey(bibliography: string | undefined, paper: Paper): string | undefined {
+  return findReference(bibliography, paper.id) ?? (paper.doi ? findReference(bibliography, paper.doi) : undefined);
+}
+
+/** A paper found: its title opens it, and it can be added to the references. */
+export function Source({
+  n,
+  paper,
+  present,
+  onAdd,
+  compact = false,
+}: {
+  n: number;
+  paper: Paper;
+  present?: string;
+  onAdd: (paper: Paper) => Promise<string>;
+  /** In a narrow column: what to do with it goes under it, so the title has the width. */
+  compact?: boolean;
+}) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const who = paper.authors.length > 3 ? `${paper.authors.slice(0, 3).join(", ")} et al.` : paper.authors.join(", ");
+  const action = present ? (
+    <span className="source__added" title={`Cite it with \\cite{${present}}`}>
+      <Check />
+      {present}
+    </span>
+  ) : (
+    <button
+      type="button"
+      className="text-button source__add"
+      disabled={adding}
+      onClick={async () => {
+        setAdding(true);
+        setError(null);
+        try {
+          await onAdd(paper);
+        } catch (err) {
+          setError(errorMessage(err));
+        } finally {
+          setAdding(false);
+        }
+      }}
+    >
+      {adding ? "Adding…" : "Add to references"}
+    </button>
+  );
   return (
-    <li className="source">
+    <li className={`source${compact ? " source--compact" : ""}`}>
       <span className="source__n">[{n}]</span>
       <div className="source__main">
         <button type="button" className="source__title" title={paper.url} onClick={() => void openUrl(paper.url)}>
@@ -69,32 +113,9 @@ function Source({ n, paper, present, onAdd }: { n: number; paper: Paper; present
         </button>
         <span className="source__meta">{[who, paper.year, paper.venue].filter(Boolean).join(", ")}</span>
         {error && <span className="source__error">{error}</span>}
+        {compact && action}
       </div>
-      {present ? (
-        <span className="source__added" title={`Cite it with \\cite{${present}}`}>
-          <Check />
-          {present}
-        </span>
-      ) : (
-        <button
-          type="button"
-          className="text-button source__add"
-          disabled={adding}
-          onClick={async () => {
-            setAdding(true);
-            setError(null);
-            try {
-              await onAdd(paper);
-            } catch (err) {
-              setError(errorMessage(err));
-            } finally {
-              setAdding(false);
-            }
-          }}
-        >
-          {adding ? "Adding…" : "Add to references"}
-        </button>
-      )}
+      {!compact && action}
     </li>
   );
 }

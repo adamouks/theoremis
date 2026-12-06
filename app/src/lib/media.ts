@@ -164,7 +164,8 @@ export async function saveCrop(documentId: string, canvas: Canvas, rect: Rect, p
   }
 }
 
-const SHOWN_AS_IS = /^image\/(png|jpeg|gif|webp|avif|bmp|svg\+xml)$/;
+/** Image types the app shows as they are. */
+export const SHOWN_AS_IS = /^image\/(png|jpeg|gif|webp|avif|bmp|svg\+xml)$/;
 
 /** Keeps an image with the document in a format the app shows, converting HEIC, TIFF and the like to PNG. */
 export async function saveImage(documentId: string, image: Blob, prefix = "img"): Promise<string> {

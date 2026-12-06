@@ -17,16 +17,18 @@ interface Props {
   editable: boolean;
   /** Smaller, for the collaborator's narrow column. */
   compact: boolean;
+  /** Starts with its expressions folded away, e.g. in a preview of what the collaborator wrote. */
+  folded?: boolean;
   onChange?: (code: string) => void;
 }
 
 /** A graph block: the plane (or space), the expressions that draw it, and their sliders. */
-export function GraphBlock({ code, dim, editable, compact, onChange }: Props) {
+export function GraphBlock({ code, dim, editable, compact, folded = false, onChange }: Props) {
   const spec = useMemo(() => parseGraph(code, dim), [code, dim]);
   const [values, setValues] = useState<Record<string, number>>({});
   const [moved, setMoved] = useState<Window2D | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [listOpen, setListOpen] = useState(true);
+  const [listOpen, setListOpen] = useState(!folded);
   const graph = useRef<GraphHandle>(null);
 
   // A slider moved by hand stays where it is until the code says otherwise.

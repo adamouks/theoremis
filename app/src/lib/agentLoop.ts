@@ -24,8 +24,8 @@ export interface Loop {
   handles: Handles;
   /** Where its steps go, as they happen. */
   steps: AgentStep[];
-  /** Keeps its changes to the document, for Undo. */
-  record: (changes: AgentChange[]) => void;
+  /** Keeps its changes to the document, for Undo, and says where in the reply's changes they start. */
+  record: (changes: AgentChange[]) => number;
   leanChecks: StoredLeanCheck[];
   mind: Mind;
   maxRounds: number;
@@ -94,7 +94,7 @@ export async function agentLoop(o: Loop): Promise<{ end: LoopEnd; said: string }
       o.onStep();
       const result = await runTool(o.env, o.handles, call);
       Object.assign(pending, result.step, { pending: false });
-      if (result.changes.length) o.record(result.changes);
+      if (result.changes.length) pending.changed = [o.record(result.changes), result.changes.length];
       if (result.leanCheck) {
         const check = result.leanCheck;
         o.leanChecks.splice(0, o.leanChecks.length, ...o.leanChecks.filter((c) => c.code !== check.code), check);

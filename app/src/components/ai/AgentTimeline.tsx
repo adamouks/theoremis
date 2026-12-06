@@ -1,12 +1,13 @@
 // An Auto reply as a chain of thought: what the collaborator wrote and, on a rail between, each
-// tool it used, in order, then what it changed. The rail follows Vercel AI Elements' Chain of
-// Thought (Apache-2.0, see THIRD_PARTY_NOTICES.md).
+// tool it used, in order, with what it made (components/ai/ToolViews.tsx), then what it changed.
+// The rail follows Vercel AI Elements' Chain of Thought (Apache-2.0, see THIRD_PARTY_NOTICES.md).
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { effortLabel } from "../../lib/effort";
-import type { AgentRun, AgentStep, Doc } from "../../lib/types";
+import type { AgentRun, AgentStep, Doc, Paper } from "../../lib/types";
 import { Check, ChevronDown, Retry } from "../Icons";
 import { Markdown, type CodeFooter } from "../Markdown";
+import { ToolContext, ToolView } from "./ToolViews";
 import { Working } from "./Working";
 
 /** What a tool is doing while it runs. */
@@ -44,6 +45,7 @@ export function AgentTimeline({
   leanFooter,
   onShowBlock,
   onUndo,
+  onAddReference,
 }: {
   run: AgentRun;
   doc: Doc;
@@ -56,7 +58,13 @@ export function AgentTimeline({
   leanFooter?: CodeFooter;
   onShowBlock: (blockId: string) => void;
   onUndo: () => void;
+  /** Adds a paper a search found to the references; resolves to its key. */
+  onAddReference: (paper: Paper) => Promise<string>;
 }) {
+  const scope = useMemo(
+    () => ({ changes: run.changes, undone: !!run.undone, bibliography: doc.bibliography, onAddReference }),
+    [run.changes, run.undone, doc.bibliography, onAddReference],
+  );
   // Tool steps in a row share a rail; what the collaborator wrote sits between rails.
   const groups: Group[] = [];
   run.steps.forEach((step, at) => {
@@ -72,67 +80,69 @@ export function AgentTimeline({
   const changes = run.changes.length;
 
   return (
-    <div className="agent">
-      {streaming && !last && (
-        <div className="agent-working">
-          <Working>Working with {model ?? "the model"}…</Working>
-        </div>
-      )}
-      {groups.map((group, g) =>
-        group.kind === "text" ? (
-          <Markdown key={group.at} text={group.text} variant="ai" codeFooter={leanFooter} />
-        ) : (
-          <ol key={group.at} className="agent-steps">
-            {group.steps.map(({ step, at }) => (
-              <StepRow key={`${step.id}:${at}`} step={step} doc={doc} onShowBlock={onShowBlock} />
-            ))}
-            {deciding && g === groups.length - 1 && (
-              <li className="agent-step is-pending is-thinking">
-                <div className="agent-step__node">
-                  <span className="spinner" aria-hidden="true" />
-                </div>
-                <div className="agent-step__main">
-                  <span className="agent-step__label" role="status">
-                    Thinking with {model ?? "the model"}…
-                  </span>
-                </div>
-              </li>
-            )}
-          </ol>
-        ),
-      )}
-      {!streaming && (
-        <div className="agent-summary">
-          <span className="agent-summary__text">
-            {run.status === "stopped"
-              ? "Stopped. "
-              : run.status === "limit"
-                ? "Stopped after the most steps one reply may take. "
-                : run.status === "failed"
-                  ? "Stopped by an error. "
-                  : ""}
-            {run.undone
-              ? `${changes} ${changes === 1 ? "change" : "changes"} undone.`
-              : changes
-                ? `${changes} ${changes === 1 ? "change" : "changes"} to the document.`
-                : "Nothing in the document changed."}
-          </span>
-          {changes > 0 && !run.undone && (
-            <button type="button" className="text-button" onClick={onUndo}>
-              <Retry />
-              Undo {changes === 1 ? "it" : "all"}
-            </button>
-          )}
-          {run.finishedAt && (
-            <span className="agent-summary__meta">
-              {[`Worked for ${elapsed(run.finishedAt - startedAt)}`, tools > 0 && `${tools} ${tools === 1 ? "step" : "steps"}`, effort && `${effortLabel(effort).toLowerCase()} effort`]
-                .filter(Boolean)
-                .join(", ")}
+    <ToolContext.Provider value={scope}>
+      <div className={`agent${run.undone ? " is-undone" : ""}`}>
+        {streaming && !last && (
+          <div className="agent-working">
+            <Working>Working with {model ?? "the model"}…</Working>
+          </div>
+        )}
+        {groups.map((group, g) =>
+          group.kind === "text" ? (
+            <Markdown key={group.at} text={group.text} variant="ai" codeFooter={leanFooter} />
+          ) : (
+            <ol key={group.at} className="agent-steps">
+              {group.steps.map(({ step, at }) => (
+                <StepRow key={`${step.id}:${at}`} step={step} doc={doc} onShowBlock={onShowBlock} />
+              ))}
+              {deciding && g === groups.length - 1 && (
+                <li className="agent-step is-pending is-thinking">
+                  <div className="agent-step__node">
+                    <span className="spinner" aria-hidden="true" />
+                  </div>
+                  <div className="agent-step__main">
+                    <span className="agent-step__label" role="status">
+                      Thinking with {model ?? "the model"}…
+                    </span>
+                  </div>
+                </li>
+              )}
+            </ol>
+          ),
+        )}
+        {!streaming && (
+          <div className="agent-summary">
+            <span className="agent-summary__text">
+              {run.status === "stopped"
+                ? "Stopped. "
+                : run.status === "limit"
+                  ? "Stopped after the most steps one reply may take. "
+                  : run.status === "failed"
+                    ? "Stopped by an error. "
+                    : ""}
+              {run.undone
+                ? `${changes} ${changes === 1 ? "change" : "changes"} undone.`
+                : changes
+                  ? `${changes} ${changes === 1 ? "change" : "changes"} to the document.`
+                  : "Nothing in the document changed."}
             </span>
-          )}
-        </div>
-      )}
-    </div>
+            {changes > 0 && !run.undone && (
+              <button type="button" className="text-button" onClick={onUndo}>
+                <Retry />
+                Undo {changes === 1 ? "it" : "all"}
+              </button>
+            )}
+            {run.finishedAt && (
+              <span className="agent-summary__meta">
+                {[`Worked for ${elapsed(run.finishedAt - startedAt)}`, tools > 0 && `${tools} ${tools === 1 ? "step" : "steps"}`, effort && `${effortLabel(effort).toLowerCase()} effort`]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </ToolContext.Provider>
   );
 }
 
@@ -141,7 +151,8 @@ export function StepRow({ step, doc, onShowBlock }: { step: ToolStep; doc: Doc; 
 
   const state = step.pending ? "is-pending" : !step.ok ? "is-failed" : step.verified ? "is-verified" : "is-done";
   const shown = !step.pending && !!step.blockId && doc.blocks.some((b) => b.id === step.blockId);
-  const detail = !step.pending && step.detail;
+  // A step that shows what it made needs no details beside it.
+  const detail = !step.pending && !step.view && step.detail;
   return (
     <li className={`agent-step ${state}`}>
       <div className="agent-step__node">
@@ -177,6 +188,7 @@ export function StepRow({ step, doc, onShowBlock }: { step: ToolStep; doc: Doc; 
             </div>
           </div>
         )}
+        <ToolView step={step} />
       </div>
     </li>
   );

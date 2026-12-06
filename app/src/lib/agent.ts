@@ -8,7 +8,7 @@ import { findReference, formatEntry, withReference } from "./bibtex";
 import { documentAsText, numberBlocks } from "./doc";
 import { parseGraph } from "./graph/spec";
 import { leadingLabel, newId } from "./text";
-import type { AgentChange, AgentRun, Block, Doc, DocumentSummary, LeanCheck, LiteratureSearch, Paper, Status, StoredLeanCheck, ToolCall, ToolSpec } from "./types";
+import type { AgentChange, AgentRun, Block, Doc, DocumentSummary, LeanCheck, LiteratureSearch, Paper, Status, StoredLeanCheck, ToolCall, ToolSpec, ToolView } from "./types";
 
 /** Rounds of tool calls in one reply before the collaborator has to stop and report. */
 export const MAX_ROUNDS = 24;
@@ -152,7 +152,7 @@ export function documentForAgent(doc: Doc, handles: Handles): string {
 /** What a tool did: what the model is told, what the person sees, and what changed. */
 export interface ToolOutcome {
   output: string;
-  step: { label: string; detail?: string; ok: boolean; blockId?: string; verified?: boolean };
+  step: { label: string; detail?: string; ok: boolean; blockId?: string; verified?: boolean; view?: ToolView };
   changes: AgentChange[];
   leanCheck?: StoredLeanCheck;
 }
@@ -462,7 +462,12 @@ async function checkLean(env: AgentEnv, handles: Handles, args: Record<string, u
   const errors = check.messages.filter((m) => m.severity === "error").length;
   const label =
     check.outcome === "proved" ? "Lean accepted the proof" : check.outcome === "incomplete" ? "Lean: it compiles, with sorry" : `Lean found ${errors || "some"} ${errors === 1 ? "error" : "errors"}`;
-  const outcome: ToolOutcome = { output: report, step: { label, detail: report, ok: check.outcome === "proved" }, changes: [], leanCheck: stored };
+  const outcome: ToolOutcome = {
+    output: report,
+    step: { label, detail: report, ok: check.outcome === "proved", view: { kind: "lean", code, check: { outcome: check.outcome, messages: check.messages, theorems: check.theorems, seconds: check.seconds } } },
+    changes: [],
+    leanCheck: stored,
+  };
   if (check.outcome !== "proved" || args.block === undefined) return outcome;
 
   // A verified status is the one thing in Auto mode the model can't simply assert.
@@ -480,7 +485,7 @@ async function checkLean(env: AgentEnv, handles: Handles, args: Record<string, u
       result: {
         ...outcome,
         output: `${report}\n\n${handles.of(after.id)} is now verified.`,
-        step: { ...outcome.step, label: `Lean accepted the proof · ${labelOf(next, after.id)} is verified`, blockId: after.id, verified: true },
+        step: { ...outcome.step, label: `Lean accepted the proof, so ${labelOf(next, after.id)} is verified`, blockId: after.id, verified: true },
         changes: [{ kind: "block", blockId: after.id, before, after, index }],
       },
     };
@@ -496,7 +501,7 @@ export function checkGraph(args: Record<string, unknown>): ToolOutcome {
   const lines = drawn.map((i) => `line ${i.line + 1}: ${i.kind}`);
   for (const e of errors) if (e.kind === "error") lines.push(`line ${e.line + 1}: error: ${e.message}${e.missing.length ? ` (define ${e.missing.join(", ")}, e.g. as a slider)` : ""}`);
   const output = `${errors.length ? `${errors.length} ${errors.length === 1 ? "line has" : "lines have"} errors.` : "Every line parses."}\n${lines.join("\n")}`.trim();
-  return { output, step: { label: errors.length ? "Checked a graph · it has errors" : "Checked a graph", ok: !errors.length }, changes: [] };
+  return { output, step: { label: errors.length ? "Checked a graph and found errors" : "Checked a graph", ok: !errors.length, view: { kind: "graph", code, dim } }, changes: [] };
 }
 
 /** Papers, numbered, as the model and the step's details show them. */
@@ -523,7 +528,13 @@ async function searchLiterature(env: AgentEnv, query: string): Promise<ToolOutco
   const list = describePapers(found.papers);
   return {
     output: `Found for “${query}”${gaps}:\n${list}\n\nThese are search results, not checked claims: read the titles and abstracts before saying a result is known. Add what you cite with add_reference.`,
-    step: { label: `Searched the literature for “${query}”: ${found.papers.length} ${found.papers.length === 1 ? "paper" : "papers"}`, detail: list, ok: true },
+    step: {
+      label: `Searched the literature for “${query}”: ${found.papers.length} ${found.papers.length === 1 ? "paper" : "papers"}`,
+      detail: list,
+      ok: true,
+      // The papers as cards, without their abstracts, which the model has read.
+      view: { kind: "papers", papers: found.papers.map((p) => ({ ...p, summary: null })) },
+    },
     changes: [],
   };
 }

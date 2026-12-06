@@ -59,6 +59,11 @@ describe("literature tools", () => {
     expect(found.output).toContain("    The sum of the first n odd numbers is n^2.");
     expect(found.output).toContain("[2] A, B, C et al., “Figurate numbers”, J. Num. (2019). DOI 10.1/x.");
     expect(found.changes).toEqual([]);
+    // The papers go with the step, to be listed beneath it; their abstracts stay in the output.
+    expect(found.step.view?.kind).toBe("papers");
+    const listed = found.step.view?.kind === "papers" ? found.step.view.papers : [];
+    expect(listed.map((p) => p.id)).toEqual(["1901.00001", "10.1/x"]);
+    expect(listed.every((p) => p.summary === null)).toBe(true);
     const none = await env(makeDoc(), { papers: [], unavailable: [] }).call("search_literature", { query: "nothing" });
     expect(none.step.label).toBe("Searched the literature for “nothing”: nothing found");
   });

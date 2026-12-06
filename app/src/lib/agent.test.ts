@@ -122,6 +122,8 @@ describe("Auto mode tools", () => {
     expect(h.doc().blocks[0]).toMatchObject({ status: "verified", note: AUTO_VERIFIED_NOTE });
     expect(result.step.label).toContain("is verified");
     expect(result.leanCheck?.code).toBe(code);
+    // The step carries Lean's verdict, to be shown beneath it.
+    expect(result.step.view).toEqual({ kind: "lean", code, check: proved });
 
     const axioms = harness(start(), { ...proved, theorems: [{ name: "odd_sum", extraAxioms: ["Lean.ofReduceBool"] }] });
     expect((await axioms.call("check_lean", { code, block: "B1" })).output).toContain("wasn't marked verified");
@@ -137,7 +139,7 @@ describe("Auto mode tools", () => {
       seconds: 1,
     });
     const errors = await failing.call("check_lean", { code, block: "B1" });
-    expect(errors.step).toMatchObject({ ok: false, label: "Lean found 1 error" });
+    expect(errors.step).toMatchObject({ ok: false, label: "Lean found 1 error", view: { kind: "lean", code, check: { outcome: "failed" } } });
     expect(errors.output).toContain("line 2:4 error: unknown identifier 'foo'");
     expect(failing.doc().blocks[0].status).toBe("open");
 
@@ -149,7 +151,7 @@ describe("Auto mode tools", () => {
     const h = harness(start());
     expect((await h.call("check_graph", { code: "y = x^2\nx^2 + y^2 = 4" })).output).toContain("Every line parses.");
     const broken = await h.call("check_graph", { code: "y = b x" });
-    expect(broken.step.ok).toBe(false);
+    expect(broken.step).toMatchObject({ ok: false, label: "Checked a graph and found errors", view: { kind: "graph", code: "y = b x", dim: 2 } });
     expect(broken.output).toContain("define b");
     expect((await h.call("list_documents", {})).output).toContain("d2 — Other");
     expect((await h.call("read_document", { document: "d2" })).output).toContain("Elsewhere.");

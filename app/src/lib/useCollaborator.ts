@@ -173,7 +173,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
           env: environment(doc, thread, replyId),
           handles,
           steps: run.steps,
-          record: (changes) => run.changes.push(...changes),
+          record: (changes) => run.changes.push(...changes) - changes.length,
           leanChecks,
           mind,
           maxRounds: MAX_ROUNDS,
@@ -277,7 +277,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
               // Into the seminar's one list, so Undo takes them back in the order they happened.
               record: (changes) => {
                 member.changed += changes.length;
-                seminar.changes.push(...changes);
+                return seminar.changes.push(...changes) - changes.length;
               },
               leanChecks,
               mind: { reasoning: "", thought: 0 },

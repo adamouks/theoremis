@@ -1,7 +1,7 @@
-import { memo, useContext, useEffect, useRef, useState, type ClipboardEvent } from "react";
-import { createPortal } from "react-dom";
+import { memo, useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { api, assetUrl, errorMessage } from "../lib/api";
 import { readAttachment } from "../lib/attachments";
+import { SHOWN_AS_IS } from "../lib/media";
 import { effortLabel } from "../lib/effort";
 import { MODE_LABELS } from "../lib/prompts";
 import { ACCEPTED_FILES } from "../lib/sources";
@@ -25,6 +25,7 @@ import {
 import { splitProposals, type NumberedBlock } from "../lib/doc";
 import { numberEquations } from "../lib/text";
 import { AgentTimeline } from "./ai/AgentTimeline";
+import { AttachmentTile, SentAttachments } from "./ai/Attachments";
 import { EffortMenu } from "./ai/EffortMenu";
 import { Reasoning } from "./ai/Reasoning";
 import { SeminarView } from "./ai/SeminarView";
@@ -32,9 +33,9 @@ import { Sources } from "./ai/Sources";
 import { Working } from "./ai/Working";
 import { AutoTextarea } from "./AutoTextarea";
 import type { Pin } from "./Block";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Close, CollaboratorGlyph, Copy, ImportFile, More, PanelRight, Paperclip, PlusLarge, Retry, StatusGlyph, StopSquare } from "./Icons";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Close, CollaboratorGlyph, Copy, More, PanelRight, Paperclip, PlusLarge, Retry, StatusGlyph, StopSquare } from "./Icons";
 import { LeanCheckPanel } from "./LeanCheck";
-import { Markdown, MediaContext, type CodeFooter } from "./Markdown";
+import { Markdown, type CodeFooter } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
 import { useMenu } from "./useMenu";
 
@@ -381,7 +382,7 @@ const UserMessage = memo(function UserMessage({
           </span>
         </button>
       )}
-      {message.attachments && message.attachments.length > 0 && <AttachmentList attachments={message.attachments} />}
+      {message.attachments && message.attachments.length > 0 && <SentAttachments attachments={message.attachments} />}
       {message.content.trim() && (
         <div className="msg__question">
           <Markdown text={message.content} variant="question" />
@@ -390,50 +391,6 @@ const UserMessage = memo(function UserMessage({
     </section>
   );
 });
-
-/** What a question was sent with: pictures as thumbnails, other files by name. */
-function AttachmentList({ attachments }: { attachments: Attachment[] }) {
-  const docId = useContext(MediaContext);
-  const [open, setOpen] = useState<string | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-  if (!docId) return null;
-  return (
-    <div className="attachments">
-      {attachments.map((a, i) =>
-        a.kind === "image" && a.images[0] ? (
-          <button key={i} type="button" className="attachment attachment--image" title={a.name} onClick={() => setOpen(a.images[0])}>
-            <img src={assetUrl(docId, a.images[0])} alt={a.name} />
-          </button>
-        ) : (
-          <button
-            key={i}
-            type="button"
-            className="attachment attachment--file"
-            title={a.name}
-            disabled={!a.images[0]}
-            onClick={() => a.images[0] && setOpen(a.images[0])}
-          >
-            {a.images[0] ? <img src={assetUrl(docId, a.images[0])} alt="" /> : <ImportFile size={13} />}
-            <span className="attachment__name">{a.name}</span>
-            <span className="attachment__meta">{a.kind === "pdf" ? `${a.pages} ${a.pages === 1 ? "page" : "pages"}` : "text"}</span>
-          </button>
-        ),
-      )}
-      {open &&
-        createPortal(
-          <div className="dialog-backdrop lightbox" onClick={() => setOpen(null)}>
-            <img src={assetUrl(docId, open)} alt="" />
-          </div>,
-          document.body,
-        )}
-    </div>
-  );
-}
 
 function AssistantMessage({
   message,
@@ -548,6 +505,7 @@ function AssistantMessage({
           leanFooter={streaming ? undefined : leanFooter}
           onShowBlock={actions.onShowBlock}
           onUndo={() => actions.onUndoAgent(thread.id, message.id)}
+          onAddReference={actions.onAddReference}
         />
       ) : agent ? (
         <AgentTimeline
@@ -560,6 +518,7 @@ function AssistantMessage({
           leanFooter={streaming ? undefined : leanFooter}
           onShowBlock={actions.onShowBlock}
           onUndo={() => actions.onUndoAgent(thread.id, message.id)}
+          onAddReference={actions.onAddReference}
         />
       ) : message.content ? (
         prose && <Markdown text={prose} variant="ai" codeFooter={streaming ? undefined : leanFooter} />
@@ -740,9 +699,19 @@ function RevisionCard({
   );
 }
 
+function releasePreviews(files: PendingFile[], urls: Set<string>) {
+  for (const f of files) {
+    if (!f.preview) continue;
+    URL.revokeObjectURL(f.preview);
+    urls.delete(f.preview);
+  }
+}
+
 interface PendingFile {
   id: number;
   name: string;
+  /** A picture, shown from the file itself while it is read. */
+  preview?: string;
   attachment?: Attachment;
   error?: string;
 }
@@ -804,13 +773,29 @@ function Composer({
     if (focusKey > 0) input.current?.focus();
   }, [focusKey]);
 
+  // A picture's thumbnail is drawn from the file itself until it is sent or removed.
+  const previews = useRef(new Set<string>());
+  const release = (gone: PendingFile[]) => releasePreviews(gone, previews.current);
+  useEffect(() => {
+    const urls = previews.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
+
   // Attachments belong to the document they were read into.
-  useEffect(() => setFiles([]), [docId]);
+  const filesNow = useRef(files);
+  filesNow.current = files;
+  useEffect(() => {
+    releasePreviews(filesNow.current, previews.current);
+    setFiles([]);
+  }, [docId]);
 
   const attach = (list: File[]) => {
     for (const file of list) {
       const id = nextId.current++;
-      setFiles((f) => [...f, { id, name: file.name || "Pasted image" }]);
+      // Pictures the app can show as they are; others (HEIC, TIFF) are shown once converted.
+      const preview = SHOWN_AS_IS.test(file.type) ? URL.createObjectURL(file) : undefined;
+      if (preview) previews.current.add(preview);
+      setFiles((f) => [...f, { id, name: file.name || "Pasted image", preview }]);
       readAttachment(docId, file).then(
         (attachment) => setFiles((f) => f.map((p) => (p.id === id ? { ...p, attachment } : p))),
         (err) => setFiles((f) => f.map((p) => (p.id === id ? { ...p, error: errorMessage(err) } : p))),
@@ -836,6 +821,7 @@ function Composer({
 
   const remove = (file: PendingFile) => {
     setFiles((f) => f.filter((p) => p.id !== file.id));
+    release([file]);
     for (const name of file.attachment?.images ?? []) void api.deleteAsset(docId, name).catch(() => {});
   };
 
@@ -857,6 +843,7 @@ function Composer({
     if (mode !== "ask" && !subject) return;
     onSend(mode, text, ready);
     setText("");
+    release(files);
     setFiles([]);
   };
   const unseen = !vision && ready.some((a) => a.images.length > 0);
@@ -879,18 +866,26 @@ function Composer({
                 </button>
               </span>
             )}
-            {files.map((f) => (
-              <span key={f.id} className={`file-chip${f.error ? " is-failed" : ""}${!f.attachment && !f.error ? " is-reading" : ""}`} title={f.error ?? f.name}>
-                {f.attachment?.images[0] ? <img src={assetUrl(docId, f.attachment.images[0])} alt="" /> : <ImportFile size={12} />}
-                <span className="file-chip__name">{f.name}</span>
-                <span className="file-chip__meta">
-                  {f.error ? "Couldn’t read" : !f.attachment ? "Reading…" : f.attachment.kind === "pdf" ? `${f.attachment.pages} pp.` : f.attachment.kind === "image" ? "Image" : "Text"}
-                </span>
-                <button type="button" aria-label={`Remove ${f.name}`} title="Remove" onClick={() => remove(f)}>
-                  <Close size={9} />
-                </button>
-              </span>
-            ))}
+            {files.length > 0 && (
+              <div className="composer__files">
+                {files.map((f) => (
+                  <AttachmentTile
+                    key={f.id}
+                    file={{
+                      name: f.name,
+                      picture: !!f.preview || f.attachment?.kind === "image",
+                      kind: f.attachment?.kind,
+                      images: f.preview ? [f.preview] : (f.attachment?.images ?? []).map((name) => assetUrl(docId, name)),
+                      text: f.attachment?.text,
+                      pages: f.attachment?.pages,
+                      reading: !f.attachment && !f.error,
+                      error: f.error,
+                    }}
+                    onRemove={() => remove(f)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
         {work !== "manual" && hasModel && !canAct && (

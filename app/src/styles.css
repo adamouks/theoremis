@@ -30,7 +30,7 @@
   /* Text */
   --ink: #1d2025;
   --ink-2: #3e444d;
-  --pencil: #636a75;
+  --pencil: #606772;
   --faint: #8b919b; /* placeholders and disabled marks, never text that must be read */
 
   /* Editor's blue */
@@ -56,6 +56,11 @@
   --shadow-float: 0 10px 28px rgba(22, 28, 38, 0.13), 0 1px 3px rgba(22, 28, 38, 0.08);
   --shadow-dialog: 0 24px 60px rgba(22, 28, 38, 0.2), 0 2px 8px rgba(22, 28, 38, 0.08);
   --scrim: rgba(28, 32, 40, 0.32);
+  --veil: rgba(255, 255, 255, 0.62); /* over a picture that is still being read */
+  --tile-ring: rgba(22, 28, 38, 0.1);
+  --tile-hover: rgba(22, 28, 38, 0.06);
+  --knob: rgba(22, 28, 38, 0.56); /* a round button over a picture: remove, close */
+  --knob-hover: rgba(22, 28, 38, 0.78);
   --scrollbar: rgba(29, 32, 37, 0.2);
   --scrollbar-hover: rgba(29, 32, 37, 0.34);
 
@@ -114,6 +119,11 @@
     --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.4);
     --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.4);
     --scrim: rgba(0, 0, 0, 0.5);
+    --veil: rgba(27, 29, 33, 0.62);
+    --tile-ring: rgba(255, 255, 255, 0.1);
+    --tile-hover: rgba(255, 255, 255, 0.06);
+    --knob: rgba(78, 84, 94, 0.88);
+    --knob-hover: rgba(100, 107, 118, 0.94);
     --scrollbar: rgba(255, 255, 255, 0.18);
     --scrollbar-hover: rgba(255, 255, 255, 0.3);
 
@@ -2821,7 +2831,9 @@ button.gutter-status:hover {
   color: var(--pencil);
 }
 
-/* Files sent with a question. */
+/* Files attached to a question, after assistant-ui's attachment tiles (components/ai/Attachments.tsx):
+   a picture is a square thumbnail and any other file a card with its name. Sent ones sit above
+   the question; in the composer each has a button to remove it. */
 .attachments {
   max-width: 92%;
   display: flex;
@@ -2831,78 +2843,297 @@ button.gutter-status:hover {
 }
 
 .attachment {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+}
+
+.attachment__tile {
+  position: relative;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
+  background: var(--desk);
+  text-align: left;
+  color: var(--ink);
+  cursor: zoom-in;
+  transition: transform 0.1s ease-out;
 }
 
-.attachment--image {
-  display: block;
-  width: 88px;
-  height: 88px;
+/* The tile's edge, drawn over a picture so it shows on light and dark pictures alike. */
+.attachment__tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--tile-ring);
+  pointer-events: none;
+  transition: background-color 0.15s ease;
 }
 
-.attachment--image img {
+.attachment__tile:hover::after {
+  background: var(--tile-hover);
+}
+
+.attachment__tile:active {
+  transform: scale(0.96);
+}
+
+.attachment__tile[aria-disabled="true"] {
+  cursor: default;
+}
+
+.attachment__tile[aria-disabled="true"]:hover::after {
+  background: none;
+}
+
+.attachment__tile[aria-disabled="true"]:active {
+  transform: none;
+}
+
+/* Sent with a question, in the tone of the question itself. */
+.msg--user .attachment__tile {
+  background: var(--desk-deep);
+}
+
+.attachment.is-failed .attachment__tile::after {
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+
+.attachment--picture .attachment__tile {
+  width: 56px;
+  height: 56px;
+  justify-content: center;
+  color: var(--pencil);
+}
+
+.attachment--picture.is-large .attachment__tile {
+  width: 96px;
+  height: 96px;
+}
+
+.attachment--picture img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.attachment--file {
-  max-width: 100%;
-  height: 42px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px 0 0;
-  font-size: 12.5px;
-  color: var(--ink);
+.attachment__overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--veil);
+  backdrop-filter: blur(2px);
+  animation: fade 0.15s ease-out;
 }
 
-.attachment--file > svg {
+.attachment--file .attachment__tile {
+  width: max-content;
+  max-width: 236px;
+  height: 56px;
+  gap: 10px;
+  padding: 0 14px 0 8px;
+}
+
+.attachment--file.has-remove .attachment__tile {
+  padding-right: 32px;
+}
+
+.attachment__thumb {
+  width: 32px;
+  height: 40px;
   flex: none;
-  margin-left: 12px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
   color: var(--pencil);
 }
 
-.attachment--file img {
-  width: 32px;
-  height: 42px;
-  flex: none;
+.attachment__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: top;
   background: #fff;
 }
 
-.attachment__name {
+.attachment__text {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.attachment__name {
   overflow: hidden;
+  font-size: 12.5px;
   font-weight: 600;
+  line-height: 1.35;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .attachment__meta {
   font-size: 12px;
+  line-height: 1.35;
   color: var(--pencil);
   white-space: nowrap;
 }
 
-.lightbox {
-  display: grid;
-  place-items: center;
-  padding: 32px;
-  cursor: zoom-out;
+.attachment.is-failed .attachment__meta {
+  color: var(--red);
 }
 
-.lightbox img {
-  max-width: 100%;
-  max-height: calc(100vh - 64px);
-  border-radius: 6px;
-  background: #fff;
+.attachment__alert {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--red);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--paper);
+}
+
+/* Over a picture, on light and dark alike, after assistant-ui's. */
+.attachment__remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--knob);
+  color: #fff;
+  transition:
+    background-color 0.15s ease,
+    transform 0.1s ease-out;
+}
+
+/* A larger target than the mark. */
+.attachment__remove::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.attachment__remove:hover {
+  background: var(--knob-hover);
+}
+
+.attachment__remove:active {
+  transform: scale(0.94);
+}
+
+/* A file opened from its tile. */
+.preview__frame {
+  position: relative;
+  max-width: min(900px, 100%);
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--paper);
   box-shadow: var(--shadow-dialog);
+  animation: appear 0.14s ease-out;
+}
+
+.preview__frame--text {
+  width: min(720px, 100%);
+}
+
+.preview__image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 136px);
+  margin: 0 auto;
+  border-radius: 8px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+.preview__image.is-loaded {
+  opacity: 1;
+}
+
+.preview__text {
+  max-height: calc(100vh - 136px);
+  margin: 0;
+  overflow: auto;
+  padding: 14px 44px 14px 16px;
+  border-radius: 8px;
+  background: var(--desk);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+}
+
+.preview__bar {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px 0 6px;
+}
+
+.preview__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.preview__meta {
+  flex: none;
+  font-size: 12px;
+  color: var(--pencil);
+}
+
+.preview__pager {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview__close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--knob);
+  color: #fff;
+  transition: background-color 0.15s ease;
+}
+
+.preview__close:hover {
+  background: var(--knob-hover);
 }
 
 /* An Auto reply: its tools in order on a rail, after Vercel AI Elements' Chain of Thought. */
@@ -3067,6 +3298,194 @@ button.gutter-status:hover {
   line-height: 1.5;
   white-space: pre-wrap;
   color: var(--ink-2);
+}
+
+/* What a step made, on the rail beneath it, after assistant-ui's generative UI
+   (components/ai/ToolViews.tsx): the block it wrote, Lean's verdict, the papers it found. */
+.tool-view {
+  margin: 6px 0 4px;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.seminar-member .tool-view,
+.seminar-member .tool-papers .sources__list {
+  border-radius: 8px;
+}
+
+.tool-block__text,
+.tool-block__old {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 12px;
+}
+
+.tool-block__old {
+  border-bottom: 1px solid var(--rule-soft);
+  background: var(--desk);
+  color: var(--ink-2);
+}
+
+.tool-block__text > .tool-clamp,
+.tool-block__old > .tool-clamp {
+  width: 100%;
+}
+
+.tool-block__label {
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pencil);
+}
+
+/* A removed block, read as gone. */
+.tool-block.is-removed .tool-block__text {
+  background: var(--desk);
+  color: var(--pencil);
+}
+
+.tool-block.is-removed .markdown {
+  text-decoration: line-through;
+  text-decoration-color: var(--rule-strong);
+}
+
+/* Changes that were undone stay on record, greyed; their buttons still work, so they keep their colour. */
+.agent.is-undone .tool-block .markdown {
+  color: var(--pencil);
+}
+
+.agent.is-undone .tool-block .graph__stage {
+  opacity: 0.55;
+}
+
+/* Long text is cut to about five lines, fading out, until it's asked for. */
+.tool-clamp.is-clamped {
+  max-height: 120px;
+  overflow: hidden;
+}
+
+.tool-clamp.is-long {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
+
+.tool-clamp .markdown > :first-child {
+  margin-top: 0;
+}
+
+.tool-clamp .markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.tool-clamp__more {
+  align-self: flex-start;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--blue-text);
+}
+
+.tool-clamp__more:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tool-view__foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 8px;
+}
+
+.tool-block .tool-view__foot {
+  padding-top: 2px;
+}
+
+.tool-view__meta {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--pencil);
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-view__code {
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--rule-soft);
+  background: var(--desk);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: pre;
+  color: var(--ink-2);
+}
+
+/* Inside its card, whose corners clip anything outside. */
+.tool-view__code:focus-visible {
+  outline-offset: -2px;
+}
+
+.tool-lean__verdict {
+  margin: 0;
+  padding: 8px 12px 6px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.tool-lean__verdict code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+}
+
+.tool-lean .tool-lean__messages {
+  padding: 9px 12px 8px;
+}
+
+/* A block that is only a graph shows in the graph's own frame, drawn live. */
+.tool-block.is-graph {
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+.tool-block.is-graph .tool-block__text {
+  padding: 0;
+}
+
+.tool-block.is-graph .graph {
+  margin: 0;
+  border-radius: 12px;
+}
+
+.seminar-member .tool-block.is-graph .graph {
+  border-radius: 8px;
+}
+
+/* In a step, what to do with a paper goes under it, so its title has the width. */
+.source--compact .source__add,
+.source--compact .source__added {
+  align-self: flex-start;
+}
+
+.source--compact .source__add {
+  height: 24px;
+  margin: 1px 0 -3px -8px;
+}
+
+.source--compact .source__added {
+  margin: 3px 0 0;
+}
+
+.tool-papers {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 0 4px;
 }
 
 .agent-summary {
@@ -3358,9 +3777,28 @@ button.gutter-status:hover {
 
 .composer__attached {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
-  padding: 2px 2px 0;
+  padding: 2px 2px 4px;
+}
+
+/* Tiles come in the way they're added: a quick fade and settle, in answer to adding them. */
+.composer__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.composer__files .attachment {
+  animation: tile-in 0.2s ease-out both;
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
 }
 
 .chip {
@@ -3388,8 +3826,7 @@ button.gutter-status:hover {
   text-overflow: ellipsis;
 }
 
-.chip button,
-.file-chip button {
+.chip button {
   width: 18px;
   height: 18px;
   flex: none;
@@ -3400,66 +3837,9 @@ button.gutter-status:hover {
   opacity: 0.75;
 }
 
-.chip button:hover,
-.file-chip button:hover {
+.chip button:hover {
   background: var(--hover-strong);
   opacity: 1;
-}
-
-.file-chip {
-  height: 30px;
-  max-width: 100%;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  overflow: hidden;
-  padding: 0 5px 0 0;
-  border-radius: 10px;
-  border: 1px solid var(--rule);
-  background: var(--desk);
-  font-size: 12px;
-  color: var(--ink);
-}
-
-.file-chip > svg {
-  flex: none;
-  margin-left: 8px;
-  color: var(--pencil);
-}
-
-.file-chip img {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  object-fit: cover;
-  background: #fff;
-}
-
-.file-chip__name {
-  min-width: 0;
-  max-width: 150px;
-  overflow: hidden;
-  font-weight: 600;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.file-chip__meta {
-  color: var(--pencil);
-  white-space: nowrap;
-}
-
-.file-chip.is-reading .file-chip__meta {
-  color: var(--blue-text);
-}
-
-.file-chip.is-failed {
-  border-color: var(--red-line);
-  background: var(--red-wash);
-}
-
-.file-chip.is-failed .file-chip__meta {
-  color: var(--red);
 }
 
 .composer__warning {

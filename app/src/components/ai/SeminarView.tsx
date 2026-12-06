@@ -2,12 +2,13 @@
 // doing now and what it reported, then the chair's summary. Each member keeps its own colour, so
 // its steps and report can be told apart from the others'.
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { effortLabel } from "../../lib/effort";
-import type { AgentStep, Doc, SeminarMember, SeminarRun } from "../../lib/types";
+import type { AgentStep, Doc, Paper, SeminarMember, SeminarRun } from "../../lib/types";
 import { ChevronDown, Retry } from "../Icons";
 import { Markdown, type CodeFooter } from "../Markdown";
 import { elapsed, StepRow, WORKING } from "./AgentTimeline";
+import { ToolContext } from "./ToolViews";
 import { Working } from "./Working";
 
 /** How many colours members are told apart by (`--member-1` … in styles.css), in the order the chair convened them. */
@@ -38,6 +39,7 @@ export function SeminarView({
   leanFooter,
   onShowBlock,
   onUndo,
+  onAddReference,
 }: {
   run: SeminarRun;
   /** The chair's summary: the reply's content. */
@@ -50,66 +52,74 @@ export function SeminarView({
   leanFooter?: CodeFooter;
   onShowBlock: (blockId: string) => void;
   onUndo: () => void;
+  /** Adds a paper a search found to the references; resolves to its key. */
+  onAddReference: (paper: Paper) => Promise<string>;
 }) {
+  const scope = useMemo(
+    () => ({ changes: run.changes, undone: !!run.undone, bibliography: doc.bibliography, onAddReference }),
+    [run.changes, run.undone, doc.bibliography, onAddReference],
+  );
   const changes = run.changes.length;
   const steps = run.members.reduce((n, m) => n + m.steps.filter((s) => s.kind === "tool").length, 0);
   const members = run.members.length;
 
   return (
-    <div className="agent seminar">
-      {run.status === "convening" && streaming && (
-        <div className="agent-working">
-          <Working>Convening a seminar with {model ?? "the model"}…</Working>
-        </div>
-      )}
-      {members > 0 && (
-        <ol className="seminar-members" aria-label="The seminar">
-          {run.members.map((member, i) => (
-            <MemberCard key={member.id} member={member} tint={`var(--member-${(i % MEMBER_COLOURS) + 1})`} doc={doc} onShowBlock={onShowBlock} />
-          ))}
-        </ol>
-      )}
-      {run.status === "summing" && streaming && !summary && (
-        <div className="agent-working">
-          <Working>Summing up the seminar…</Working>
-        </div>
-      )}
-      {summary && (
-        <div className="seminar-summary">
-          <Markdown text={summary} variant="ai" codeFooter={leanFooter} />
-        </div>
-      )}
-      {!streaming && (
-        <div className="agent-summary">
-          <span className="agent-summary__text">
-            {run.status === "stopped" ? "Stopped. " : run.status === "failed" ? "Stopped by an error. " : ""}
-            {run.undone
-              ? `${changes} ${changes === 1 ? "change" : "changes"} undone.`
-              : changes
-                ? `${changes} ${changes === 1 ? "change" : "changes"} to the document.`
-                : "Nothing in the document changed."}
-          </span>
-          {changes > 0 && !run.undone && (
-            <button type="button" className="text-button" onClick={onUndo}>
-              <Retry />
-              Undo {changes === 1 ? "it" : "all"}
-            </button>
-          )}
-          {run.finishedAt && (
-            <span className="agent-summary__meta">
-              {[
-                `Worked for ${elapsed(run.finishedAt - startedAt)}`,
-                members > 0 && `${members} ${members === 1 ? "member" : "members"}`,
-                steps > 0 && `${steps} ${steps === 1 ? "step" : "steps"}`,
-                effort && `${effortLabel(effort).toLowerCase()} effort`,
-              ]
-                .filter(Boolean)
-                .join(", ")}
+    <ToolContext.Provider value={scope}>
+      <div className={`agent seminar${run.undone ? " is-undone" : ""}`}>
+        {run.status === "convening" && streaming && (
+          <div className="agent-working">
+            <Working>Convening a seminar with {model ?? "the model"}…</Working>
+          </div>
+        )}
+        {members > 0 && (
+          <ol className="seminar-members" aria-label="The seminar">
+            {run.members.map((member, i) => (
+              <MemberCard key={member.id} member={member} tint={`var(--member-${(i % MEMBER_COLOURS) + 1})`} doc={doc} onShowBlock={onShowBlock} />
+            ))}
+          </ol>
+        )}
+        {run.status === "summing" && streaming && !summary && (
+          <div className="agent-working">
+            <Working>Summing up the seminar…</Working>
+          </div>
+        )}
+        {summary && (
+          <div className="seminar-summary">
+            <Markdown text={summary} variant="ai" codeFooter={leanFooter} />
+          </div>
+        )}
+        {!streaming && (
+          <div className="agent-summary">
+            <span className="agent-summary__text">
+              {run.status === "stopped" ? "Stopped. " : run.status === "failed" ? "Stopped by an error. " : ""}
+              {run.undone
+                ? `${changes} ${changes === 1 ? "change" : "changes"} undone.`
+                : changes
+                  ? `${changes} ${changes === 1 ? "change" : "changes"} to the document.`
+                  : "Nothing in the document changed."}
             </span>
-          )}
-        </div>
-      )}
-    </div>
+            {changes > 0 && !run.undone && (
+              <button type="button" className="text-button" onClick={onUndo}>
+                <Retry />
+                Undo {changes === 1 ? "it" : "all"}
+              </button>
+            )}
+            {run.finishedAt && (
+              <span className="agent-summary__meta">
+                {[
+                  `Worked for ${elapsed(run.finishedAt - startedAt)}`,
+                  members > 0 && `${members} ${members === 1 ? "member" : "members"}`,
+                  steps > 0 && `${steps} ${steps === 1 ? "step" : "steps"}`,
+                  effort && `${effortLabel(effort).toLowerCase()} effort`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </ToolContext.Provider>
   );
 }
 
