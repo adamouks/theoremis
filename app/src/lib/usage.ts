@@ -5,7 +5,8 @@
 
 import type { ChatMessage, Provider } from "./types";
 
-export type CollaborationMode = "manual" | "auto" | "seminar" | "council";
+/** How the collaborator worked; "benchmark" for the runs of a benchmark (lib/research/benchmark.ts). */
+export type CollaborationMode = "manual" | "auto" | "seminar" | "council" | "benchmark";
 
 /** Who a request served. */
 export interface Attribution {

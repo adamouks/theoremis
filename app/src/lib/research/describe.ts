@@ -53,7 +53,7 @@ export function plainReport(session: ResearchSession): string {
   ];
   for (const [title, list] of groups) if (list.length) parts.push(`**${title}**\n${list.map((f) => findingLine(f, names)).join("\n")}`);
   if (!session.findings.length) parts.push("No findings were recorded.");
-  const open = session.agents.filter((a) => a.state === "queued" || a.state === "waiting" || a.state === "suspended");
+  const open = session.agents.filter((a) => a.recruitedBy !== "runtime" && (a.state === "queued" || a.state === "waiting" || a.state === "suspended"));
   const questions = session.help.filter((h) => !h.answered);
   const next: string[] = [];
   for (const a of open) next.push(`- ${a.name} (${ROLES[a.role].name}): ${a.objective}`);

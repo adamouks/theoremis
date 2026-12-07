@@ -88,8 +88,9 @@ export function ResearchView({
   const nameOf = (id: string) => names.get(id) ?? "an agent";
   // A session that says it is running but isn't was interrupted when the app closed.
   const interrupted = !streaming && LIVE_STAGES.has(session.stage);
-  const team = session.agents.filter((a) => a.recruitedBy !== "council" && a.role !== "synthesizer");
-  const councilMembers = session.agents.filter((a) => a.recruitedBy === "council");
+  // The team is the Chair and whoever it recruited; the Council's members and the Synthesizer are the runtime's.
+  const councilMembers = session.agents.filter((a) => a.recruitedBy === "runtime" && COUNCIL_ROLES.includes(a.role));
+  const team = session.agents.filter((a) => a.recruitedBy !== "runtime" || a.role === "chair");
   const changes = session.changes.length;
   const resumable = !session.undone && !streaming && (interrupted || session.stage === "stopped" || session.stage === "suspended");
   const stageWork = streaming ? STAGE_WORK[session.stage] : undefined;

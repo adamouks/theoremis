@@ -7,8 +7,15 @@ import { FINISHED, type AgentInstance } from "./types";
 /** Requests an agent needs to do anything useful: read, work, report. */
 export const MIN_AGENT_REQUESTS = 3;
 
-/** Agents that still count against the budget: not finished, not suspended. */
-const pending = (a: AgentInstance) => a.state === "queued" || a.state === "waiting" || a.state === "working";
+/**
+ * The scheduler runs the team: the agents the Chair recruited. The runtime's own agents (the
+ * Chair, the Council's members, the Synthesizer) are run by the runtime when it needs them; their
+ * "waiting" means idle, not waiting on a dependency.
+ */
+export const scheduled = (a: AgentInstance) => a.recruitedBy !== "runtime";
+
+/** Team agents that still count against the budget: not finished, not suspended. */
+const pending = (a: AgentInstance) => scheduled(a) && (a.state === "queued" || a.state === "waiting" || a.state === "working");
 
 /**
  * Moves agents between waiting and queued as their dependencies finish. A dependency that
@@ -18,7 +25,7 @@ const pending = (a: AgentInstance) => a.state === "queued" || a.state === "waiti
 export function refresh(agents: AgentInstance[]): void {
   const byId = new Map(agents.map((a) => [a.id, a]));
   for (const a of agents) {
-    if (a.state !== "waiting" && a.state !== "queued") continue;
+    if (!scheduled(a) || (a.state !== "waiting" && a.state !== "queued")) continue;
     const blocked = a.dependsOn.some((id) => {
       const dep = byId.get(id);
       return dep !== undefined && !FINISHED.has(dep.state);
@@ -31,7 +38,7 @@ export function refresh(agents: AgentInstance[]): void {
 export function ready(agents: AgentInstance[]): AgentInstance[] {
   return agents
     .map((a, i) => ({ a, i }))
-    .filter(({ a }) => a.state === "queued")
+    .filter(({ a }) => scheduled(a) && a.state === "queued")
     .sort((x, y) => x.a.allocation.priority - y.a.allocation.priority || x.i - y.i)
     .map(({ a }) => a);
 }

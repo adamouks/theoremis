@@ -153,7 +153,7 @@ export function ResearchSection({ draft, onChange }: { draft: ResearchDraft; onC
 
 type Range = "today" | "week" | "all";
 
-const MODE_NAMES: Record<string, string> = { manual: "Manual", auto: "Auto", seminar: "Seminar", council: "Council" };
+const MODE_NAMES: Record<string, string> = { manual: "Manual", auto: "Auto", seminar: "Seminar", council: "Council", benchmark: "Benchmark" };
 
 function nameOf(by: UsageDimension, key: string): string {
   if (key === "—") return by === "effort" ? "Default effort" : "—";

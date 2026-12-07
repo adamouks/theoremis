@@ -47,6 +47,10 @@ export interface AgentInstance {
   error?: string;
   /** Changes it made to the document. */
   changed: number;
+  /**
+   * "chair": recruited by the Chair; "council": by the Chair, on the Council's advice; "runtime":
+   * run by the runtime itself, not recruited: the Chair, the Council's members, the Synthesizer.
+   */
   recruitedBy: "chair" | "council" | "runtime";
   recruitedAt: number;
   startedAt?: number;

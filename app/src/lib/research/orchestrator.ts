@@ -12,14 +12,14 @@ import { agentLoop, type Mind } from "../agentLoop";
 import { inference as appInference, ProviderStopped, Refused, type InferenceManager } from "../inference";
 import { newId } from "../text";
 import type { AgentChange, ChatMessage, Doc, ModelInfo, ModelRef, StoredLeanCheck, ToolCall, ToolSpec } from "../types";
-import { addRecord, NO_USAGE, type UsageRecord } from "../usage";
+import { addRecord, NO_USAGE, type CollaborationMode, type UsageRecord } from "../usage";
 import { BudgetLedger, NOTHING_SPENT, type BudgetLimits, type ResearchSettings, type StopReason } from "./budget";
 import { describeResearch, namer, plainReport } from "./describe";
 import { Findings } from "./findings";
 import { ADVISE, agentMessages, chairPlanMessages, chairSteerMessages, councilMessages, PLAN_RESEARCH, STEER_RESEARCH, synthesisMessages } from "./prompts";
 import { isRoleId, READ_ONLY_TOOLS, RECRUITABLE, roleFromName, ROLES, type RoleId } from "./roles";
 import { route, roundsAt } from "./routing";
-import { allocate, breakCycles, concurrencyFor, headroom, MIN_AGENT_REQUESTS, ready, refresh } from "./scheduler";
+import { allocate, breakCycles, concurrencyFor, headroom, MIN_AGENT_REQUESTS, ready, refresh, scheduled } from "./scheduler";
 import { runResearchTool, specsFor, toolNamesFor, type Facilities, type ResearchToolContext } from "./tools";
 import {
   FINISHED,
@@ -88,7 +88,13 @@ export interface ResearchDeps {
   facilities: Facilities;
   models: ModelInfo[];
   settings: ResearchSettings;
-  attribution: { project?: string; document?: string };
+  /** What requests are recorded against; `mode` defaults to the session's. */
+  attribution: { project?: string; document?: string; mode?: CollaborationMode };
+  /**
+   * A fixed team, for comparing ways of working: recruited as given, with no Chair to plan,
+   * steer or call the Council. Absent, the Chair assembles and steers the team.
+   */
+  team?: TeamMember[];
   inference?: InferenceManager;
   /** Keeps changes to the document, for Undo; returns where they start in the session's changes. */
   record: (changes: AgentChange[]) => number;
@@ -102,6 +108,17 @@ export interface ResearchDeps {
   /** The reply's text so far. */
   onReply: (text: string) => void;
   now?: () => number;
+}
+
+/** One agent of a fixed team: the Generalist, or any role the Chair may recruit. */
+export interface TeamMember {
+  role: RoleId;
+  objective: string;
+  specialization?: string;
+  /** A name the others' `after` can refer to. */
+  key?: string;
+  /** Keys of members whose work this one waits for. */
+  after?: string[];
 }
 
 /** A request that couldn't be made: the budget or the provider says stop. */
@@ -120,8 +137,10 @@ interface Proposed {
   after: string[];
   difficulty?: "light" | "standard" | "deep";
   by: AgentInstance["recruitedBy"];
-  /** The Generalist, taking the request alone when the Chair's plan named nobody. */
-  fallback?: boolean;
+  /** Why the Generalist takes the request alone: the Chair's plan named nobody this computer can field. */
+  fallback?: string;
+  /** On a fixed team, given by the configuration rather than proposed by the Chair. */
+  assigned?: boolean;
 }
 
 const clip = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -237,8 +256,8 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
   // The team.
 
   /** A runtime agent (the Chair, a Council member, the Synthesizer): one per role in a session. */
-  const runtimeAgent = (role: RoleId, objective: string, by: AgentInstance["recruitedBy"] = "runtime"): AgentInstance => {
-    const existing = s.agents.find((a) => a.role === role && (a.recruitedBy === "runtime" || a.recruitedBy === "council"));
+  const runtimeAgent = (role: RoleId, objective: string): AgentInstance => {
+    const existing = s.agents.find((a) => a.role === role && a.recruitedBy === "runtime");
     if (existing) return existing;
     const r = route({ role, base: s.model, baseEffort: s.effort, models: deps.models, settings: deps.settings, budgetUsed: ledger.fractionUsed() });
     const agent: AgentInstance = {
@@ -257,7 +276,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
       rounds: 0,
       steps: [],
       changed: 0,
-      recruitedBy: by,
+      recruitedBy: "runtime",
       recruitedAt: now(),
       runs: 0,
       failures: 0,
@@ -268,7 +287,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
   };
 
   const nameFor = (role: RoleId) => {
-    const n = s.agents.filter((a) => a.role === role && a.recruitedBy !== "runtime" && a.recruitedBy !== "council").length + 1;
+    const n = s.agents.filter((a) => a.role === role && a.recruitedBy !== "runtime").length + 1;
     return n > 1 ? `${ROLES[role].name} ${n}` : ROLES[role].name;
   };
 
@@ -279,7 +298,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
     const keys = new Map<string, string>();
     for (const p of list) {
       const role = ROLES[p.role];
-      const why = !RECRUITABLE.includes(p.role) && !p.fallback
+      const why = !RECRUITABLE.includes(p.role) && !((p.fallback || p.assigned) && p.role === "generalist")
         ? `${role.name} isn't recruited by the Chair`
         : role.capabilities.lean === "required" && !deps.facilities.lean
           ? `${role.name} needs Lean, which isn't set up on this computer`
@@ -328,12 +347,12 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
       admitted.push(agent);
       event(
         "recruited",
-        p.fallback ? `The plan named nobody, so ${agent.name} takes the request as a whole.` : `Recruited ${agent.name}${agent.specialization ? ` (${agent.specialization})` : ""}: ${agent.objective}`,
+        p.fallback ? `${p.fallback}, so ${agent.name} takes the request as a whole.` : `Recruited ${agent.name}${agent.specialization ? ` (${agent.specialization})` : ""}: ${agent.objective}`,
         agent,
       );
     }
     // Share what is left among the new agents.
-    const others = s.agents.filter((a) => !admitted.includes(a) && (a.state === "queued" || a.state === "waiting" || a.state === "working"));
+    const others = s.agents.filter((a) => scheduled(a) && !admitted.includes(a) && (a.state === "queued" || a.state === "waiting" || a.state === "working"));
     const available = ledger.requestsLeft() - 1 - others.reduce((n, a) => n + Math.max(0, a.allocation.rounds - a.rounds), 0);
     const shares = allocate(
       admitted.map((a) => a.allocation.rounds),
@@ -423,15 +442,16 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
     }
     const { proposed, unknown } = readProposals(args?.agents, deps.handles, "chair");
     for (const name of unknown) event("declined", `There is no role called ${name}.`);
-    // When the Chair names nobody, the Generalist takes the request as a whole, as in Auto mode.
-    const lone: Proposed = { role: "generalist", objective: "Take the request as a whole.", blocks: [], after: [], by: "chair", fallback: true };
-    const { admitted } = recruit(proposed.length ? proposed : [lone]);
+    // When the Chair names nobody this computer can field, the Generalist takes the request as a whole, as in Auto mode.
+    const lone = (why: string): Proposed => ({ role: "generalist", objective: "Take the request as a whole.", blocks: [], after: [], by: "chair", fallback: why });
+    let { admitted } = recruit(proposed.length ? proposed : [lone("The plan named nobody")]);
+    if (!admitted.length && proposed.length && headroom(s.agents, ledger) >= MIN_AGENT_REQUESTS) ({ admitted } = recruit([lone("None of the agents the plan named could be recruited")]));
     if (!admitted.length) halt({ kind: "requests", detail: "The budget doesn't allow even one agent. Raise the request limit in Settings, under Research." });
     if (args?.council === true && s.mode === "seminar" && deps.settings.councilEscalation) await convene("chair", "The Chair asked the Council to review its plan.");
   };
 
   const steer = async (reason: string, council?: CouncilSession) => {
-    if (stop || concluded || ledger.coordinationLeft() < 1) return;
+    if (deps.team || stop || concluded || ledger.coordinationLeft() < 1) return;
     const state = {
       request: deps.request,
       agents: s.agents,
@@ -462,7 +482,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
       const a = raw as Record<string, unknown>;
       const why = clip(a.why, 300);
       const named = typeof a.agent === "string" ? a.agent.trim().toLowerCase() : "";
-      const target = named ? s.agents.find((x) => x.name.toLowerCase() === named && x.recruitedBy !== "runtime" && x.recruitedBy !== "council") : undefined;
+      const target = named ? s.agents.find((x) => x.name.toLowerCase() === named && x.recruitedBy !== "runtime") : undefined;
       switch (a.action) {
         case "recruit":
           recruits.push(a);
@@ -488,7 +508,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
           else target.state = state;
           target.reason = why || (state === "retired" ? "Retired by the Chair." : "Suspended by the Chair.");
           event(state, `${state === "retired" ? "Retired" : "Suspended"} ${target.name}${why ? `: ${why}` : ""}`, target);
-          outcome.push(`${a.action}d ${target.name}`);
+          outcome.push(`${state} ${target.name}`);
           break;
         }
         case "resume":
@@ -559,7 +579,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
     s.stage = "deliberating";
     const council: CouncilSession = { id: newId(), trigger: { kind, detail }, members: [], positions: [], status: "deliberating", startedAt: now() };
     s.council.push(council);
-    const members = roles.map((role) => runtimeAgent(role, ROLES[role].description, "council"));
+    const members = roles.map((role) => runtimeAgent(role, ROLES[role].description));
     council.members = members.map((m) => m.id);
     event("council", `Convened the Council (${members.map((m) => m.name).join(", ")}): ${detail}`);
     changed();
@@ -831,7 +851,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
   // The schedule.
 
   const escalations = async () => {
-    if (stop || concluded) return;
+    if (deps.team || stop || concluded) return;
     if (s.mode !== "council" && !deps.settings.councilEscalation) return;
     const conflicts = findings.conflicts().filter((f) => !seenConflicts.has(f.id));
     if (conflicts.length) {
@@ -879,7 +899,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
           halt({ kind: "no-progress", detail: "The last rounds of work changed nothing in the findings, so the session stopped rather than spend more." });
           break;
         }
-        if (quiet === 1 && !stagnationHeard && (s.mode === "council" || deps.settings.councilEscalation)) {
+        if (quiet === 1 && !stagnationHeard && !deps.team && (s.mode === "council" || deps.settings.councilEscalation)) {
           stagnationHeard = true;
           await convene("stagnation", "The last round of work changed nothing in the findings.");
         } else await steer("Every agent has finished or is waiting. Recruit for what is still open, or conclude.");
@@ -898,7 +918,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
       const reason = helpOpen
         ? "An agent asked for help."
         : agent?.state === "failed"
-          ? `${agent.name} failed: ${agent.error}.`
+          ? `${agent.name} failed: ${agent.error?.replace(/[.\s]+$/, "")}.`
           : sinceSteer >= 3 && (running.size || ready(s.agents).length)
             ? "Several agents have reported since you last looked."
             : "";
@@ -953,19 +973,23 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
   try {
     const info = deps.models.find((m) => m.provider === s.model.provider && m.id === s.model.model);
     if (info?.tools === false) throw new Halt({ kind: "provider", detail: `${info.name ?? info.id} can't call tools, which a research team needs. Choose a model that can.` });
-    const first = !s.agents.some((a) => a.recruitedBy !== "runtime" && a.recruitedBy !== "council");
-    if (first) {
+    const first = !s.agents.some((a) => a.recruitedBy !== "runtime");
+    if (first && deps.team) {
+      s.stage = "assessing";
+      const { admitted } = recruit(deps.team.map((m) => ({ ...m, blocks: [], after: m.after ?? [], by: "chair" as const, assigned: true })));
+      if (admitted.length < deps.team.length) halt({ kind: "requests", detail: "The budget doesn't allow the whole team. Raise the request limit." });
+    } else if (first) {
       await plan();
       if (s.mode === "council" && !stop) await convene("mode", "Council mode: review the Chair's plan before work starts.");
     } else {
       // Resuming: what was interrupted goes back in the queue, and the Chair looks again.
-      for (const a of s.agents) if (a.state === "suspended" && a.recruitedBy !== "runtime" && a.recruitedBy !== "council") a.state = "queued";
+      for (const a of s.agents) if (a.state === "suspended" && a.recruitedBy !== "runtime") a.state = "queued";
       refresh(s.agents);
       await steer(`The session resumes${s.stop ? ` after it stopped: ${s.stop.detail}` : ""}.`);
     }
     s.stop = undefined;
     if (!stop) await pump();
-    if (!stop && !deps.stopped() && s.mode === "council" && !s.council.some((c) => c.trigger.kind === "final")) {
+    if (!stop && !deps.stopped() && !deps.team && s.mode === "council" && !s.council.some((c) => c.trigger.kind === "final")) {
       await convene("final", "Review the results before the synthesis.");
       if (!concluded && s.agents.some((a) => a.state === "queued")) await pump();
     }
@@ -985,7 +1009,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
   s.stop = stop ?? { kind: "completed", detail: concluded ? "The Chair concluded." : "The work is done." };
   if (stop?.kind === "user") deps.onReply(plainReport(s));
   else await synthesize();
-  const resumable = s.agents.some((a) => (a.state === "queued" || a.state === "waiting" || a.state === "suspended") && a.recruitedBy !== "runtime" && a.recruitedBy !== "council");
+  const resumable = s.agents.some((a) => (a.state === "queued" || a.state === "waiting" || a.state === "suspended") && a.recruitedBy !== "runtime");
   s.stage = failed ? "failed" : !stop ? "done" : stop.kind === "user" ? "stopped" : resumable ? "suspended" : "done";
   s.finishedAt = now();
   changed();
