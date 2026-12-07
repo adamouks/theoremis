@@ -5,6 +5,7 @@ import type { ChatGptSession, Settings, SettingsUpdate } from "../lib/types";
 import type { LeanApi } from "../lib/useLean";
 import type { Updates, UpdateStatus } from "../lib/useUpdates";
 import { ChatGptAccount } from "./ChatGptAccount";
+import { draftOf, readDraft, ResearchSection, UsageSection, type ResearchDraft } from "./ResearchSettings";
 import { LeanSetup } from "./LeanSetup";
 import { setThemeChoice, useThemeChoice } from "../lib/theme";
 import { Close, Monitor, Moon, OllamaMark, OpenAILogo, Sun } from "./Icons";
@@ -92,6 +93,7 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
   const [displayName, setDisplayName] = useState(settings.displayName);
   const [ollamaBaseUrl, setOllamaBaseUrl] = useState(settings.ollamaBaseUrl);
   const [systemPrompt, setSystemPrompt] = useState(settings.systemPrompt);
+  const [research, setResearch] = useState<ResearchDraft>(() => draftOf(settings.research));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,6 +107,12 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
     if (displayName !== settings.displayName) update.displayName = displayName;
     if (ollamaBaseUrl !== settings.ollamaBaseUrl) update.ollamaBaseUrl = ollamaBaseUrl;
     if (systemPrompt !== settings.systemPrompt) update.systemPrompt = systemPrompt;
+    const limits = readDraft(research);
+    if (typeof limits === "string") {
+      setError(limits);
+      return;
+    }
+    if (JSON.stringify(draftOf(limits)) !== JSON.stringify(draftOf(settings.research))) update.research = limits;
 
     setSaving(true);
     setError(null);
@@ -191,6 +199,10 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
               <small>Added to every request, for every model.</small>
             </label>
           </section>
+
+          <ResearchSection draft={research} onChange={setResearch} />
+
+          <UsageSection />
 
           <section className="settings-section">
             <h3>Updates</h3>

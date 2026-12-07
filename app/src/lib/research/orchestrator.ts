@@ -120,6 +120,8 @@ interface Proposed {
   after: string[];
   difficulty?: "light" | "standard" | "deep";
   by: AgentInstance["recruitedBy"];
+  /** The Generalist, taking the request alone when the Chair's plan named nobody. */
+  fallback?: boolean;
 }
 
 const clip = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -277,7 +279,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
     const keys = new Map<string, string>();
     for (const p of list) {
       const role = ROLES[p.role];
-      const why = !RECRUITABLE.includes(p.role) && p.by !== "runtime"
+      const why = !RECRUITABLE.includes(p.role) && !p.fallback
         ? `${role.name} isn't recruited by the Chair`
         : role.capabilities.lean === "required" && !deps.facilities.lean
           ? `${role.name} needs Lean, which isn't set up on this computer`
@@ -324,7 +326,11 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
       if (p.key) keys.set(p.key.toLowerCase(), agent.id);
       s.agents.push(agent);
       admitted.push(agent);
-      event("recruited", `Recruited ${agent.name}${agent.specialization ? ` (${agent.specialization})` : ""}: ${agent.objective}`, agent);
+      event(
+        "recruited",
+        p.fallback ? `The plan named nobody, so ${agent.name} takes the request as a whole.` : `Recruited ${agent.name}${agent.specialization ? ` (${agent.specialization})` : ""}: ${agent.objective}`,
+        agent,
+      );
     }
     // Share what is left among the new agents.
     const others = s.agents.filter((a) => !admitted.includes(a) && (a.state === "queued" || a.state === "waiting" || a.state === "working"));
@@ -418,7 +424,7 @@ export async function runResearch(deps: ResearchDeps): Promise<void> {
     const { proposed, unknown } = readProposals(args?.agents, deps.handles, "chair");
     for (const name of unknown) event("declined", `There is no role called ${name}.`);
     // When the Chair names nobody, the Generalist takes the request as a whole, as in Auto mode.
-    const lone: Proposed = { role: "generalist", objective: "Take the request as a whole.", blocks: [], after: [], by: "runtime" };
+    const lone: Proposed = { role: "generalist", objective: "Take the request as a whole.", blocks: [], after: [], by: "chair", fallback: true };
     const { admitted } = recruit(proposed.length ? proposed : [lone]);
     if (!admitted.length) halt({ kind: "requests", detail: "The budget doesn't allow even one agent. Raise the request limit in Settings, under Research." });
     if (args?.council === true && s.mode === "seminar" && deps.settings.councilEscalation) await convene("chair", "The Chair asked the Council to review its plan.");

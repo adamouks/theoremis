@@ -8,8 +8,8 @@ import { effortLabel } from "../../lib/effort";
 import { STATUS_LABELS, STATUS_ORDER } from "../../lib/research/findings";
 import { describePositions } from "../../lib/research/prompts";
 import { COUNCIL_ROLES, ROLES } from "../../lib/research/roles";
-import { LIVE_STAGES, type AgentInstance, type CouncilSession, type Finding, type FindingStatus, type ResearchSession } from "../../lib/research/types";
-import type { Doc, Paper } from "../../lib/types";
+import { LIVE_STAGES, type AgentInstance, type CouncilSession, type Finding, type FindingAssessment, type FindingStatus, type ResearchSession } from "../../lib/research/types";
+import type { Doc, LeanOutcome, Paper } from "../../lib/types";
 import { formatTokens, tokenSplit } from "../../lib/usage";
 import { ChevronDown, Retry } from "../Icons";
 import { Markdown, type CodeFooter } from "../Markdown";
@@ -93,6 +93,7 @@ export function ResearchView({
   const changes = session.changes.length;
   const resumable = !session.undone && !streaming && (interrupted || session.stage === "stopped" || session.stage === "suspended");
   const stageWork = streaming ? STAGE_WORK[session.stage] : undefined;
+  const findingList = session.findings.length > 0 && <FindingList findings={session.findings} nameOf={nameOf} onShowBlock={onShowBlock} />;
 
   return (
     <ToolContext.Provider value={scope}>
@@ -105,6 +106,16 @@ export function ResearchView({
             {session.assessment.notes && <span className="research-assessment__notes"> {session.assessment.notes}</span>}
           </p>
         )}
+
+        {/* Once written, the answer comes first, then the findings it rests on, then who did
+            what. While the team works, the team comes first. */}
+        {summary && (
+          <div className="seminar-summary">
+            <Markdown text={summary} variant="ai" codeFooter={leanFooter} />
+          </div>
+        )}
+
+        {summary && findingList}
 
         {team.length > 0 && (
           <ol className="seminar-members" aria-label="The team">
@@ -122,13 +133,7 @@ export function ResearchView({
 
         {session.council.length > 0 && <CouncilList sessions={session.council} members={councilMembers} live={streaming} nameOf={nameOf} />}
 
-        {session.findings.length > 0 && <FindingList findings={session.findings} nameOf={nameOf} onShowBlock={onShowBlock} />}
-
-        {summary && (
-          <div className="seminar-summary">
-            <Markdown text={summary} variant="ai" codeFooter={leanFooter} />
-          </div>
-        )}
+        {!summary && findingList}
 
         {session.events.length > 0 && <Activity session={session} nameOf={nameOf} />}
 
@@ -138,7 +143,7 @@ export function ResearchView({
               {interrupted
                 ? "The app closed while this session ran. "
                 : session.stop && session.stop.kind !== "completed"
-                  ? `${session.stop.kind === "user" ? "Stopped" : "Stopped early"}: ${session.stop.detail} `
+                  ? `${session.stop.kind === "user" ? "You stopped it" : "Stopped early"}. ${session.stop.kind === "user" ? "" : `${session.stop.detail} `}`
                   : ""}
               {session.undone
                 ? `${changes} ${changes === 1 ? "change" : "changes"} undone.`
@@ -186,7 +191,7 @@ function AgentRow({ agent, live, doc, nameOf, onShowBlock }: { agent: AgentInsta
   ].filter(Boolean);
 
   return (
-    <li className={`seminar-member research-agent is-${agent.state}`} style={{ ["--tint" as string]: "var(--agent-tint)" }}>
+    <li className={`seminar-member research-agent is-${agent.state}`}>
       <AgentAvatar role={agent.role} size={26} state={avatarState(agent, live)} still={!working} label={`${agent.name}, ${role.name}`} />
       <div className="seminar-member__main">
         <div className="seminar-member__head">
@@ -223,7 +228,7 @@ function AgentRow({ agent, live, doc, nameOf, onShowBlock }: { agent: AgentInsta
           <div>
             {open && (
               <>
-                <p className="research-agent__detail">{detail.join(" · ")}</p>
+                <p className="research-agent__detail">{detail.join("; ")}.</p>
                 {tools.length > 0 && (
                   <ol className="agent-steps seminar-member__steps">
                     {tools.map((step, at) => (
@@ -239,6 +244,22 @@ function AgentRow({ agent, live, doc, nameOf, onShowBlock }: { agent: AgentInsta
     </li>
   );
 }
+
+const KIND_LABELS: Record<Finding["kind"], string> = {
+  result: "A result",
+  lemma: "A lemma",
+  proof: "A proof",
+  conjecture: "A conjecture",
+  counterexample: "A counterexample",
+  definition: "A definition",
+  assumption: "An assumption",
+  computation: "A computation",
+  formal: "A formalization",
+  literature: "A source",
+  strategy: "A strategy",
+  "failed-approach": "A failed approach",
+  question: "A question",
+};
 
 const GROUPS: { title: string; statuses: FindingStatus[] }[] = [
   { title: "Verified formally", statuses: ["verified"] },
@@ -273,50 +294,63 @@ function FindingList({ findings, nameOf, onShowBlock }: { findings: Finding[]; n
   );
 }
 
+const STANCES: Record<FindingAssessment["stance"], string> = {
+  supports: "supports it",
+  challenges: "challenges it",
+  refutes: "says it is false",
+  resolves: "answers an objection",
+};
+
 function FindingRow({ finding: f, nameOf, onShowBlock }: { finding: Finding; nameOf: (id: string) => string; onShowBlock: (blockId: string) => void }) {
   const [open, setOpen] = useState(false);
+  const latest = f.history[f.history.length - 1];
+  const why = latest?.status === f.status ? latest.why : undefined;
+  const blocks = f.blocks.length;
   return (
     <li className={`research-finding is-${f.status}`}>
       <button type="button" className="research-finding__head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="research-finding__id">{f.id}</span>
         <span className="research-finding__title">{f.title}</span>
-        <span className="research-finding__meta">
-          {f.kind}
-          {f.significant ? ", significant" : ""}, by {nameOf(f.by)}
-        </span>
+        <span className="research-finding__meta">{nameOf(f.by)}</span>
         <ChevronDown size={9} />
       </button>
       {open && (
         <div className="research-finding__body">
           <Markdown text={f.statement} variant="note" />
-          {f.evidence && <p className="research-finding__line">Offered: {f.evidence}</p>}
+          <p className="research-finding__line">
+            {KIND_LABELS[f.kind]} recorded by {nameOf(f.by)}
+            {f.about ? `, about ${f.about}` : ""}
+            {f.dependsOn.length ? `, resting on ${f.dependsOn.join(", ")}` : ""}
+            {f.significant ? ". Marked as a main result, so it gets the strongest review" : ""}.{" "}
+            {STATUS_LABELS[f.status]}.{why ? ` ${why}.` : ""}
+          </p>
+          {f.evidence && <Markdown text={`Evidence offered by ${nameOf(f.by)}: ${f.evidence}`} variant="note" />}
           {f.corroborations.map((c, i) => (
-            <p key={i} className="research-finding__line">
-              Also recorded by {nameOf(c.by)}: {c.evidence}
-            </p>
+            <Markdown key={i} text={`${nameOf(c.by)} recorded it too: ${c.evidence}`} variant="note" />
           ))}
           {f.assessments.map((a) => (
-            <p key={a.id} className={`research-finding__line is-${a.stance}`}>
-              {nameOf(a.by)} {a.stance}
-              {a.resolvedBy ? ` (answered, ${nameOf(a.resolvedBy.by)})` : ""}: {a.argument}
-              {a.evidence ? ` [${a.evidence.ref}: ${a.evidence.summary}]` : ""}
-            </p>
+            <div key={a.id} className={`research-finding__assessment is-${a.stance}${a.resolvedBy ? " is-resolved" : ""}`}>
+              <Markdown
+                text={`${nameOf(a.by)} ${STANCES[a.stance]}${a.resolvedBy ? ` (answered; ${nameOf(a.resolvedBy.by)} resolved it)` : ""}. ${a.argument}${a.evidence ? ` Evidence: ${a.evidence.ref}, ${a.evidence.summary}.` : ""}`}
+                variant="note"
+              />
+            </div>
           ))}
           {f.formal && (
             <p className="research-finding__line">
-              Lean ({nameOf(f.formal.by)}): {f.formal.outcome}
-              {f.formal.extraAxioms.length ? `, rests on ${f.formal.extraAxioms.join(", ")}` : ""}
-              {f.formal.audit ? `; statement ${f.formal.audit.faithful ? "faithful" : "not faithful"} per ${nameOf(f.formal.audit.by)}` : "; statement not yet audited"}
+              Lean, run by {nameOf(f.formal.by)}: {LEAN_OUTCOMES[f.formal.outcome]}
+              {f.formal.extraAxioms.length ? `, resting on ${f.formal.extraAxioms.join(", ")}` : ""}.{" "}
+              {f.formal.audit
+                ? `${nameOf(f.formal.audit.by)} found the Lean statement ${f.formal.audit.faithful ? "faithful" : "not faithful"} to the claim.`
+                : "Nobody has audited the Lean statement against the claim yet."}
             </p>
           )}
-          {f.requirement && <p className="research-finding__line">Must have: {f.requirement}</p>}
-          {f.blocks.length > 0 && (
+          {f.requirement && <p className="research-finding__line">Before it is presented as settled: {f.requirement}</p>}
+          {blocks > 0 && (
             <p className="research-finding__line">
-              {f.blocks.map((id) => (
-                <button key={id} type="button" className="text-button" onClick={() => onShowBlock(id)}>
-                  Show in the document
-                </button>
-              ))}
+              <button type="button" className="text-button" onClick={() => onShowBlock(f.blocks[0])}>
+                Show it in the document
+              </button>
             </p>
           )}
         </div>
@@ -324,6 +358,21 @@ function FindingRow({ finding: f, nameOf, onShowBlock }: { finding: Finding; nam
     </li>
   );
 }
+
+const LEAN_OUTCOMES: Record<LeanOutcome, string> = {
+  proved: "accepted it",
+  incomplete: "accepted it only with sorry",
+  failed: "rejected it",
+};
+
+const COUNCIL_STATUS: Record<CouncilSession["status"], string> = {
+  deliberating: "Interrupted",
+  reviewing: "Interrupted",
+  deciding: "Advice given",
+  done: "Done",
+  stopped: "Stopped",
+  failed: "Couldn't finish",
+};
 
 function CouncilList({ sessions, members, live, nameOf }: { sessions: CouncilSession[]; members: AgentInstance[]; live: boolean; nameOf: (id: string) => string }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -343,7 +392,7 @@ function CouncilList({ sessions, members, live, nameOf }: { sessions: CouncilSes
                   ))}
                 </span>
                 <span className="research-finding__title">{c.trigger.detail}</span>
-                <span className="research-finding__meta">{deliberating ? (c.status === "reviewing" ? "reviewing each other's positions" : "forming positions independently") : c.status === "done" ? "done" : c.status}</span>
+                <span className="research-finding__meta">{deliberating ? (c.status === "reviewing" ? "Reviewing each other's positions" : "Forming positions independently") : COUNCIL_STATUS[c.status]}</span>
                 <ChevronDown size={9} />
               </button>
               {open === c.id && (
@@ -390,22 +439,20 @@ function BudgetLine({ session, live }: { session: ResearchSession; live: boolean
   const tokens = tokenSplit(usage);
   const council = session.agents.filter((a) => COUNCIL_ROLES.includes(a.role)).reduce((n, a) => n + a.usage.requests, 0);
   const parts = [
-    session.runs > 1 ? `${run.requests} of ${limits.requests} requests in this run, ${spent.requests} over ${session.runs} runs` : `${spent.requests} of ${limits.requests} requests`,
-    council > 0 && `${council} by the Council`,
-    tokens.reported > 0 && `${formatTokens(tokens.reported)} tokens counted by the provider`,
-    tokens.estimated > 0 && `about ${formatTokens(tokens.estimated)} estimated`,
-    limits.tokens && `limit ${formatTokens(limits.tokens)}`,
+    `${session.runs > 1 ? `${run.requests} of this run's ${limits.requests} requests (${spent.requests} over ${session.runs} runs)` : `${spent.requests} of ${limits.requests} requests`}${council > 0 ? `, ${council} of them by the Council` : ""}`,
+    tokens.reported > 0 && `${formatTokens(tokens.reported)} tokens as the provider counted them${limits.tokens ? ` (limit ${formatTokens(limits.tokens)})` : ""}`,
+    tokens.estimated > 0 && `about ${formatTokens(tokens.estimated)} more, estimated where it gave no count`,
     spent.toolCalls > 0 && `${spent.toolCalls} tool calls`,
-    `${elapsed(Math.max(1000, run.ms))} of ${Math.round(limits.ms / 60_000)} min`,
-    usage.retries > 0 && `${usage.retries} ${usage.retries === 1 ? "retry" : "retries"}`,
-  ].filter(Boolean);
+    `${elapsed(Math.max(1000, run.ms))} of ${Math.round(limits.ms / 60_000)} minutes`,
+  ].filter((p): p is string => !!p);
+  const said = `Used ${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]}.${usage.retries > 0 ? ` ${usage.retries} ${usage.retries === 1 ? "request was" : "requests were"} retried after a transient failure.` : ""}`;
   const used = Math.min(1, run.requests / Math.max(1, limits.requests));
   return (
     <div className="research-budget" aria-label="What the session spent">
       <div className="research-budget__bar" role="meter" aria-valuemin={0} aria-valuemax={limits.requests} aria-valuenow={Math.min(run.requests, limits.requests)} aria-label="Requests used in this run">
         <span style={{ width: `${used * 100}%` }} className={live ? "is-live" : undefined} />
       </div>
-      <span className="research-budget__text">{parts.join(" · ")}</span>
+      <span className="research-budget__text">{said}</span>
     </div>
   );
 }

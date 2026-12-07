@@ -302,18 +302,30 @@ export class Findings {
     return [...changed.values()].filter((c) => c.finding.status !== c.from);
   }
 
+  /** Why `f` stands as it does, naming the evidence: shown with it, and kept in its history. */
   private why(f: Finding, status: FindingStatus): string {
+    const about = this.list.filter((g) => g.about === f.id && g !== f);
     switch (status) {
-      case "disproved":
-        return "A counterexample to it was confirmed";
+      case "disproved": {
+        const c = about.find((g) => g.kind === "counterexample" && settled(g));
+        return c ? `${c.id}, a counterexample to it, is ${STATUS_LABELS[c.status].toLowerCase()}` : "A counterexample to it was confirmed";
+      }
       case "verified":
-        return "Lean accepted it and its statement was audited";
-      case "challenged":
-        return f.dependsOn.some((id) => this.get(id)?.status === "disproved") ? "Depends on a disproved finding" : "An objection is open";
-      case "established":
-        return "Independently reviewed, nothing open against it";
+        return "Lean accepted it, and an independent audit found the Lean statement faithful";
+      case "challenged": {
+        const bad = f.dependsOn.find((id) => this.get(id)?.status === "disproved");
+        if (bad) return `It rests on ${bad}, which was disproved`;
+        const open = f.assessments.filter(isObjection);
+        return open.length === 1 ? `An objection by the ${ROLES[open[0].role].name} is open` : `${open.length} objections are open`;
+      }
+      case "established": {
+        const proof = about.find((g) => g.kind === "proof" && settled(g));
+        if (proof) return `${proof.id}, a proof of it, is ${STATUS_LABELS[proof.status].toLowerCase()}`;
+        const reviewers = [...new Set(f.assessments.filter((a) => a.stance === "supports" && a.by !== f.by && canEstablish(a.role, f)).map((a) => ROLES[a.role].name))];
+        return `An independent ${reviewers.join(" and ") || "reviewer"} supported it, and nothing is open against it`;
+      }
       default:
-        return "Back to unreviewed";
+        return "No independent review stands for it";
     }
   }
 

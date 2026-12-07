@@ -688,8 +688,9 @@ const DEFINITIONS: Record<RoleId, Spec> = {
     description: "Resolves conflicting conclusions by the mathematics, not by count.",
     instructions: `On the Council, you resolve conflicts.
 - For each conflict, find the exact point of disagreement: the step, the case or the reading of the statement.
-- Decide by checking that point yourself, not by counting who agrees. If you can't settle it, say precisely what evidence would: a computation, a lemma, a Lean check, a source.`,
-    tools: ["read_findings", "read_blocks", "compute"],
+- Decide by checking that point yourself, not by counting who agrees. If you can't settle it, say precisely what evidence would: a computation, a lemma, a Lean check, a source.
+- When you have settled an objection, record the ruling with assess_finding: "resolves" with the objection's number if it is answered, "supports" or "challenges" otherwise, citing the evidence.`,
+    tools: ["read_findings", "read_blocks", "compute", "assess_finding"],
     capabilities: { tools: true },
     reasoning: { tier: "deep", rounds: 3, escalates: false },
     recruitedBy: "council",
@@ -700,8 +701,9 @@ const DEFINITIONS: Record<RoleId, Spec> = {
     description: "Challenges the collective reasoning and apparent breakthroughs.",
     instructions: `On the Council, you challenge the team as a whole.
 - Look for correlated failure: several findings resting on one unaudited lemma, agents repeating each other, confirmation bias, overclaiming.
-- The more significant a claim, the harder you press. Say what would make you accept it.`,
-    tools: ["read_findings", "read_blocks", "compute"],
+- The more significant a claim, the harder you press. Say what would make you accept it.
+- Record a concrete objection to a finding with assess_finding, stance "challenges", so the team must answer it.`,
+    tools: ["read_findings", "read_blocks", "compute", "assess_finding"],
     capabilities: { tools: true },
     reasoning: { tier: "deep", rounds: 3, escalates: false },
     recruitedBy: "council",
@@ -712,8 +714,9 @@ const DEFINITIONS: Record<RoleId, Spec> = {
     description: "Sets verification requirements and evaluates the evidence for claims.",
     instructions: `On the Council, you decide what each significant claim must have before it can be presented as settled: an independent audit, a formal proof with an audited statement, an exact computation, or a confirmed source.
 - Evaluate whether the evidence recorded meets that requirement, and say what is missing.
-- Agreement among agents never meets a requirement on its own.`,
-    tools: ["read_findings", "read_blocks"],
+- Agreement among agents never meets a requirement on its own.
+- Where the evidence recorded (a Lean check, a computation, an audit) does meet the requirement, say so with assess_finding, citing it; where it falls short, challenge the finding and say what is missing.`,
+    tools: ["read_findings", "read_blocks", "assess_finding"],
     capabilities: { tools: true },
     reasoning: { tier: "deep", rounds: 3, escalates: false },
     recruitedBy: "council",

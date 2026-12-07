@@ -3673,6 +3673,320 @@ button.gutter-status:hover {
   padding-top: 6px;
 }
 
+/* A Seminar or Council reply as a research session (components/ai/ResearchView.tsx): the team,
+   the Council's deliberations, the findings by standing, then what it cost. Each agent wears its
+   role's face; its name and role are always written beside it. */
+.research-assessment {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.research-assessment__notes {
+  color: var(--pencil);
+}
+
+.research-label {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* The name never gives way: the role and the field shorten first. */
+.research .seminar-member__role {
+  flex: none;
+  max-width: 60%;
+  color: var(--ink);
+}
+
+.research-agent__role,
+.research-agent__field {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--pencil);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.research-agent__field {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--rule-soft);
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+.research-agent__after {
+  color: var(--pencil);
+}
+
+.research-agent__reason,
+.research-agent__detail {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--pencil);
+}
+
+.research-agent__detail {
+  padding-top: 6px;
+}
+
+/* Agents not working now step back: queued and waiting a little, retired and suspended more. */
+.research-agent.is-queued > .agent-avatar,
+.research-agent.is-waiting > .agent-avatar {
+  opacity: 0.6;
+}
+
+.research-agent.is-suspended > .agent-avatar,
+.research-agent.is-retired > .agent-avatar,
+.research-agent.is-cancelled > .agent-avatar {
+  opacity: 0.4;
+}
+
+.research-agent.is-retired .seminar-member__objective,
+.research-agent.is-cancelled .seminar-member__objective {
+  color: var(--pencil);
+}
+
+.research-agent.is-suspended .seminar-member__status {
+  color: var(--amber);
+}
+
+.agent-avatar.is-failed,
+.agent-avatar.is-retired {
+  filter: grayscale(0.85);
+}
+
+.research-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.research-heading__counts {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--pencil);
+}
+
+.research-findings,
+.research-council {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.research-findings ul,
+.research-council ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.research-findings__group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.research-findings__title {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.research-finding + .research-finding,
+.research-council__session + .research-council__session {
+  border-top: 1px solid var(--rule-soft);
+}
+
+.research-finding__head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.research-finding__head > svg {
+  flex: none;
+  align-self: center;
+  color: var(--pencil);
+  transition: transform 0.2s ease;
+}
+
+.research-finding__head[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+.research-finding__id {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--pencil);
+}
+
+.research-finding__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.research-finding__meta {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--pencil);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The standing of a finding, by its number: what is settled reads plainly, what is in doubt is
+   marked, and what was disproved is struck through. */
+.research-finding.is-verified .research-finding__id {
+  color: var(--green);
+}
+
+.research-finding.is-challenged .research-finding__id {
+  color: var(--amber);
+}
+
+.research-finding.is-disproved .research-finding__id {
+  color: var(--red);
+}
+
+.research-finding.is-disproved .research-finding__title {
+  text-decoration: line-through;
+  text-decoration-color: var(--red-line);
+  color: var(--ink-2);
+}
+
+.research-finding__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 12px 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.research-finding__line {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* An objection still open is marked; one answered is not. */
+.research-finding__assessment {
+  padding-left: 10px;
+  border-left: 2px solid var(--rule);
+}
+
+.research-finding__assessment.is-challenges:not(.is-resolved),
+.research-finding__assessment.is-refutes:not(.is-resolved) {
+  border-left-color: var(--amber-line);
+}
+
+.research-finding__body .markdown--note {
+  font-size: 12.5px;
+}
+
+.research-council__faces {
+  flex: none;
+  display: inline-flex;
+  align-self: center;
+  gap: 2px;
+}
+
+.research-activity__list {
+  max-height: 240px;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  list-style: none;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.research-activity__list .is-failed,
+.research-activity__list .is-stopped {
+  color: var(--red);
+}
+
+.research-activity__time {
+  display: inline-block;
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pencil);
+}
+
+.research-footer {
+  gap: 4px 12px;
+}
+
+/* What the session spent of this run's requests, with everything else said in words. */
+.research-budget {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: -4px;
+}
+
+.research-budget__bar {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--rule-soft);
+}
+
+.research-budget__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-2);
+  transition: width 0.4s ease;
+}
+
+.research-budget__bar > span.is-live {
+  background: var(--primary);
+}
+
+.research-budget__text {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--pencil);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .research-budget__bar > span,
+  .research-finding__head > svg {
+    transition: none;
+  }
+}
+
 /* What an "Is it known?" reply found (components/ai/Sources.tsx). */
 .sources {
   display: flex;
@@ -4168,6 +4482,140 @@ button.gutter-status:hover {
   font-weight: 500;
   line-height: 16px;
   color: var(--muted-foreground);
+}
+
+.settings-section__lede {
+  margin: -4px 0 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.settings-section__sub {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* Numbers that belong together, two to a row. */
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+@media (max-width: 480px) {
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The usage record (Settings, Usage): the plan's windows, then totals by what you group them by. */
+.usage-windows {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.usage-windows li {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(60px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.usage-windows__bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--rule-soft);
+}
+
+.usage-windows__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-2);
+}
+
+.usage-windows__value {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+
+.usage-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.usage-empty {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.usage-table {
+  width: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.usage-table th,
+.usage-table td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--rule-soft);
+  text-align: right;
+}
+
+.usage-table th:first-child {
+  max-width: 14em;
+  overflow: hidden;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.usage-table thead th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.usage-table tbody th {
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.usage-table tfoot th,
+.usage-table tfoot td {
+  border-bottom: none;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.usage-table__aside {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.usage-clear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  color: var(--ink-2);
 }
 
 /* A setting with a control beside it, rather than a field under it: the appearance. */

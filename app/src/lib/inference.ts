@@ -291,11 +291,13 @@ export class InferenceManager {
 export interface UsageBackend {
   load(): Promise<UsageLedger>;
   record(rows: ReturnType<typeof rowOf>[], allowance: Allowance | null): Promise<void>;
+  clear(): Promise<UsageLedger>;
 }
 
 const tauriUsage: UsageBackend = {
   load: () => api.loadUsage(),
   record: (rows, allowance) => api.recordUsage(rows, allowance),
+  clear: () => api.clearUsage(),
 };
 
 export class UsageRecorder {
@@ -371,6 +373,28 @@ export class UsageRecorder {
   private schedule() {
     if (!this.ready || this.timer !== undefined) return;
     this.timer = setTimeout(() => void this.flush(), this.delay);
+  }
+
+  /** The whole record, with what is pending written first. */
+  async ledger(): Promise<UsageLedger> {
+    await this.flush();
+    return this.backend.load();
+  }
+
+  /**
+   * Empties the record. Today's counts for the daily caps start again from nothing, as the
+   * record they were read from is gone; the plan windows return with the next reply.
+   */
+  async clear(): Promise<UsageLedger> {
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+    this.pending = [];
+    this.allowance = null;
+    this.today = { day: dayOf(this.now()), counts: new Map() };
+    this.latest.clear();
+    const ledger = await this.backend.clear();
+    this.notify();
+    return ledger;
   }
 
   /** Writes what is pending now. */
