@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, errorMessage } from "../lib/api";
-import type { ChatGptSession, Settings, SettingsUpdate } from "../lib/types";
+import type { ChatGptSession, ModelInfo, ModelRef, Settings, SettingsUpdate } from "../lib/types";
 import type { LeanApi } from "../lib/useLean";
 import type { Updates, UpdateStatus } from "../lib/useUpdates";
+import { BenchmarkSection } from "./BenchmarkSettings";
 import { ChatGptAccount } from "./ChatGptAccount";
 import { draftOf, readDraft, ResearchSection, UsageSection, type ResearchDraft } from "./ResearchSettings";
 import { LeanSetup } from "./LeanSetup";
@@ -25,6 +26,10 @@ interface Props {
   onSaved: (settings: Settings) => void;
   /** A shortcut as written on this computer, e.g. ⌘K or Ctrl K. */
   shortcut: (keys: string) => string;
+  /** The model chosen in the composer and its effort, which the benchmark runs with. */
+  model: ModelRef | null;
+  effort?: string;
+  models: ModelInfo[];
 }
 
 function updateLine(status: UpdateStatus): string {
@@ -89,7 +94,7 @@ function LeanSection({ lean }: { lean: LeanApi }) {
   );
 }
 
-export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChange, onRestart, onClose, onSaved, shortcut }: Props) {
+export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChange, onRestart, onClose, onSaved, shortcut, model, effort, models }: Props) {
   const [displayName, setDisplayName] = useState(settings.displayName);
   const [ollamaBaseUrl, setOllamaBaseUrl] = useState(settings.ollamaBaseUrl);
   const [systemPrompt, setSystemPrompt] = useState(settings.systemPrompt);
@@ -203,6 +208,15 @@ export function SettingsDialog({ settings, chatgpt, updates, lean, onChatgptChan
           <ResearchSection draft={research} onChange={setResearch} />
 
           <UsageSection />
+
+          <BenchmarkSection
+            model={model}
+            info={models.find((m) => model && m.provider === model.provider && m.id === model.model)}
+            {...(effort ? { effort } : {})}
+            research={readDraft(research)}
+            models={models}
+            leanReady={!!lean.status?.ready}
+          />
 
           <section className="settings-section">
             <h3>Updates</h3>

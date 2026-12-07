@@ -915,6 +915,9 @@ export default function App() {
           chatgpt={chatgpt}
           updates={updates}
           lean={lean}
+          model={hasModel ? selected : null}
+          {...(effort ? { effort } : {})}
+          models={providers.flatMap((p) => p.models)}
           onChatgptChange={changeChatgpt}
           onRestart={async () => {
             await workspace.flush();

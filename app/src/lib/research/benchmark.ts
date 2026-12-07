@@ -5,7 +5,7 @@
 // set-ups is only who works on the problem and how. Nothing is assumed: more agents score better
 // only if their answers are right more often, or as often for less.
 //
-// Run it with a real provider (Settings → Research → Benchmark) to measure a model; run it with
+// Run it with a real provider (Settings, Benchmark) to measure a model; run it with
 // a scripted provider (benchmark.test.ts) to test the framework itself. Scripted results measure
 // nothing about mathematics, and the report says which it was.
 
@@ -275,6 +275,8 @@ export interface RunResult {
   sittings: number;
   failures: number;
   stop: StopReason["kind"];
+  /** Why it stopped, when it didn't simply finish. */
+  stopDetail?: string;
   stage: ResearchSession["stage"];
 }
 
@@ -323,6 +325,7 @@ export function score(o: {
     sittings: s.council.length,
     failures: usage.failed,
     stop: s.stop?.kind ?? "completed",
+    ...(s.stop && s.stop.kind !== "completed" ? { stopDetail: s.stop.detail } : {}),
     stage: s.stage,
   };
 }
@@ -394,8 +397,8 @@ export interface BenchmarkMeta {
   limits: BudgetLimits;
   startedAt: number;
   finishedAt?: number;
-  /** Whether the run was stopped before every pair was done. */
-  stopped?: boolean;
+  /** Why the benchmark stopped before every pair was run. */
+  halted?: string;
   facilities: Facilities;
 }
 
@@ -415,7 +418,7 @@ export function benchmarkReport(results: RunResult[], meta: BenchmarkMeta, probl
     `Replies from ${meta.source}, model ${meta.model.model}${meta.effort ? ` at ${meta.effort} effort` : ""}, ${new Date(meta.startedAt).toISOString().slice(0, 16).replace("T", " ")} UTC.`,
     `Each run was limited to ${meta.limits.requests} requests (${meta.limits.coordination} for the Chair and the Council), ${meta.limits.toolCalls} tool calls and ${Math.round(meta.limits.ms / 60_000)} minutes${meta.limits.tokens ? `, ${meta.limits.tokens.toLocaleString("en")} tokens` : ""}.`,
     `Lean was ${meta.facilities.lean ? "available" : "not available"}; the literature search was ${meta.facilities.literature ? "available" : "not available"}.`,
-    `${asked.length} problems${repeats > 1 ? `, each run ${repeats} times` : ""}; ${results.length} runs${meta.stopped ? ", stopped before the end" : ""}.`,
+    `${asked.length} problems${repeats > 1 ? `, each run ${repeats} times` : ""}; ${results.length} runs${meta.halted ? `. It stopped before the end: ${meta.halted}` : ""}.`,
     "",
     "| Set-up | Correct | Invalid acceptances | False rejections | Backed | Verified | Requests | Tokens counted | Tokens estimated | Time | Correct per 100 requests |",
     "|---|---|---|---|---|---|---|---|---|---|---|",
@@ -467,34 +470,52 @@ export interface BenchmarkOptions {
   repeats?: number;
   inference?: InferenceManager;
   stopped?: () => boolean;
+  /** Each request as it starts and ends, to cancel what is in flight when the benchmark is stopped. */
+  onRequest?: (requestId: string, active: boolean) => void;
+  /** Cancels requests still running when a run reaches its time limit. */
+  cancelActive?: () => void;
   onProgress?: (progress: BenchmarkProgress) => void;
   now?: () => number;
 }
 
+export interface BenchmarkOutcome {
+  results: RunResult[];
+  /** Why it stopped before every pair was run: the person stopped it, or the provider couldn't go on. */
+  halted?: string;
+}
+
+/** Stops that are the provider's or the app's, not the set-up's: such a run measures nothing. */
+const NOT_MEASURED = new Set<StopReason["kind"]>(["user", "daily", "allowance", "rate-limit", "provider", "restart", "error"]);
+
 /**
- * Runs every set-up on every problem, a problem at a time (so a run stopped part-way still
+ * Runs every set-up on every problem, a problem at a time (so a benchmark stopped part-way still
  * compares the set-ups on the problems it reached). Each run works in a scratch document of its
- * own: the person's documents are never touched.
+ * own: the person's documents are never touched. A run the person stopped, or that the provider
+ * couldn't serve (a daily limit, the plan's allowance, an error), isn't scored: the benchmark
+ * stops there and says why, rather than count the provider's failure as a wrong answer.
  */
-export async function runBenchmark(o: BenchmarkOptions): Promise<RunResult[]> {
+export async function runBenchmark(o: BenchmarkOptions): Promise<BenchmarkOutcome> {
   const now = o.now ?? Date.now;
   const repeats = Math.max(1, Math.floor(o.repeats ?? 1));
   const total = o.problems.length * o.architectures.length * repeats;
   const results: RunResult[] = [];
+  const stoppedByPerson = { results, halted: "You stopped it." };
   let index = 0;
   for (let repeat = 0; repeat < repeats; repeat++) {
     for (const problem of o.problems) {
       for (const architecture of o.architectures) {
-        if (o.stopped?.()) return results;
+        if (o.stopped?.()) return stoppedByPerson;
         o.onProgress?.({ index, total, problem, architecture, repeat });
         const result = await runOne(o, problem, architecture, repeat, now);
+        if (o.stopped?.()) return stoppedByPerson;
+        if (NOT_MEASURED.has(result.stop)) return { results, halted: `${architecture.name} on “${problem.title}” couldn't finish: ${result.stopDetail ?? result.stop}` };
         results.push(result);
         o.onProgress?.({ index, total, problem, architecture, repeat, result });
         index += 1;
       }
     }
   }
-  return results;
+  return { results };
 }
 
 async function runOne(o: BenchmarkOptions, problem: BenchmarkProblem, architecture: Architecture, repeat: number, now: () => number): Promise<RunResult> {
@@ -545,7 +566,8 @@ async function runOne(o: BenchmarkOptions, problem: BenchmarkProblem, architectu
     record: (changes) => session.changes.push(...changes) - changes.length,
     leanChecks,
     stopped: () => o.stopped?.() ?? false,
-    onRequest: () => {},
+    onRequest: o.onRequest ?? (() => {}),
+    ...(o.cancelActive ? { cancelActive: o.cancelActive } : {}),
     onChange: () => {},
     onReply: (text) => (reply = text),
     now,

@@ -41,7 +41,8 @@ export interface Script {
   councilCalls?: Record<string, ScriptedCall[]>;
   /** Specialists' scripts, by agent name ("Prover 2"), else by role name ("Prover"). */
   agents?: Record<string, AgentScript>;
-  synthesis?: string;
+  /** The reply, or how to write it from what the Synthesizer is shown. */
+  synthesis?: string | ((request: ScriptedRequest) => string);
   /** Whether replies carry the provider's token counts (default true). */
   reportUsage?: boolean;
   /** How long each reply takes, in milliseconds (default 1). */
@@ -86,7 +87,8 @@ export function scriptedTransport(script: Script): Transport & { requests: Scrip
       const names = (tools ?? []).map((t) => t.name);
       const { who, kind } = whoIsAsking(messages, names);
       const round = messages.filter((m) => m.role === "assistant").length;
-      requests.push({ who, kind, round, messages: messages.map((m) => ({ ...m })), tools: names, model });
+      const request: ScriptedRequest = { who, kind, round, messages: messages.map((m) => ({ ...m })), tools: names, model };
+      requests.push(request);
       active += 1;
       most = Math.max(most, active);
       try {
@@ -120,7 +122,7 @@ export function scriptedTransport(script: Script): Transport & { requests: Scrip
             } else say("Noted.");
             break;
           case "synthesis":
-            say(script.synthesis ?? "The team's findings are listed above.");
+            say((typeof script.synthesis === "function" ? script.synthesis(request) : script.synthesis) ?? "The team's findings are listed above.");
             break;
           case "agent": {
             const s = script.agents?.[who] ?? script.agents?.[roleOfName(who)];

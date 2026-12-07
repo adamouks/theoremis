@@ -4618,6 +4618,131 @@ button.gutter-status:hover {
   color: var(--ink-2);
 }
 
+/* The benchmark (Settings, Benchmark): what to run, then how each set-up did. */
+.bench-form,
+.bench-setups {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bench-form:disabled {
+  opacity: 0.6;
+}
+
+.bench-setups {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+
+.bench-setups legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.bench-setup {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+
+.bench-form:disabled .bench-setup {
+  cursor: default;
+}
+
+.bench-setup input {
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+
+.bench-setup__text {
+  display: grid;
+  gap: 1px;
+}
+
+.bench-setup__name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.bench-setup__note,
+.bench-line,
+.bench-actions__note,
+.bench-caption {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.bench-line {
+  margin: 0 0 12px;
+}
+
+.bench-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.bench-progress {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.bench-results {
+  padding-top: 4px;
+}
+
+/* Seven columns in a narrow dialog: the headings may wrap, and the table may scroll. */
+.bench-table {
+  overflow-x: auto;
+}
+
+.bench-table .usage-table {
+  min-width: 30em;
+  margin-bottom: 8px;
+}
+
+.bench-table th,
+.bench-table td {
+  padding-left: 10px;
+}
+
+.bench-table th:first-child {
+  padding-left: 0;
+}
+
+.bench-table td {
+  white-space: nowrap;
+}
+
+.bench-table thead th {
+  vertical-align: bottom;
+  line-height: 1.3;
+}
+
+.bench-caption {
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+
 /* A setting with a control beside it, rather than a field under it: the appearance. */
 .setting-row {
   display: flex;
