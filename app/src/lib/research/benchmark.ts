@@ -14,7 +14,7 @@ import type { InferenceManager } from "../inference";
 import { newId } from "../text";
 import type { ChatMessage, Doc, ModelInfo, ModelRef } from "../types";
 import type { BudgetLimits, ResearchSettings, StopReason } from "./budget";
-import { newSession, runResearch, type TeamMember } from "./orchestrator";
+import type { TeamMember } from "./orchestrator";
 import type { Facilities } from "./tools";
 import type { Finding, ResearchSession } from "./types";
 
@@ -539,6 +539,8 @@ async function runOne(o: BenchmarkOptions, problem: BenchmarkProblem, architectu
     doc = next.doc;
     return next.result;
   };
+  // The runtime loads when the benchmark first needs it, as it does for a session.
+  const { newSession, runResearch } = await import("./orchestrator");
   const session = newSession({ mode: architecture.mode, model: o.model, effort: o.effort, limits: o.limits, leanReady: o.facilities.lean, now: started });
   const leanChecks: Parameters<typeof runResearch>[0]["leanChecks"] = [];
   const conversation: ChatMessage[] = [{ role: "user", content: request }];
@@ -573,5 +575,11 @@ async function runOne(o: BenchmarkOptions, problem: BenchmarkProblem, architectu
     now,
   });
   const leanProved = leanChecks.some((c) => c.outcome === "proved");
-  return score({ problem, architecture: architecture.id, repeat, session, reply, leanProved, ms: Math.max(0, now() - started) });
+  const result = score({ problem, architecture: architecture.id, repeat, session, reply, leanProved, ms: Math.max(0, now() - started) });
+  // A reply the provider never let anyone write measures the provider, not the set-up: the
+  // Synthesizer's request failed, or every agent's did. Such a run isn't scored.
+  const synthesizer = session.agents.find((a) => a.recruitedBy === "runtime" && a.role === "synthesizer");
+  const team = session.agents.filter((a) => a.recruitedBy !== "runtime");
+  const unserved = synthesizer?.state === "failed" ? synthesizer.error : team.length && team.every((a) => a.state === "failed") ? team[0].error : undefined;
+  return unserved && !NOT_MEASURED.has(result.stop) ? { ...result, stop: "provider", stopDetail: unserved } : result;
 }

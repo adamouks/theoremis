@@ -27,9 +27,12 @@ function pdfjsResources(): Plugin {
 export default defineConfig(() => ({
   plugins: [react(), pdfjsResources()],
 
-  // The bundle ships inside the app and loads from disk, so its size costs no download.
+  // The bundle ships inside the app and loads from disk, so its size costs no download. What
+  // startup doesn't need loads when first used: pdf.js, three.js, Settings and the research
+  // runtime. The main chunk is about 1.51 MB with the research roles, the inference manager and
+  // the research view; the limit sits above it so that growth beyond it still warns.
   build: {
-    chunkSizeWarningLimit: 1500,
+    chunkSizeWarningLimit: 1600,
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`

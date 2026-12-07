@@ -23,7 +23,9 @@ Mathematical work often happens across separate editors, chats, and proof assist
 - **Write mathematics naturally.** Markdown and LaTeX editing, numbered equations (including rows of `align`), and a toggle between rendered output and TeX source.
 - **Keep track of what's established.** Statements can be *open, tested, draft, adopted, proved,* or *verified*. Status indicators in the gutter and sidebar show where a proof stands.
 - **Reason alongside AI.** Highlight a step or work in one of five modes: **Explore**, **Find gaps**, **Challenge**, **Formalize**, and **Is it known?**, which searches arXiv and Crossref and answers from what it finds, citing each paper, so you can add it to your references in one click. Feedback stays attached to its document context.
-- **Manual, Auto or Seminar.** In **Manual** the collaborator proposes and you decide. In **Auto** it does the work itself: it edits the document, writes Lean and checks it until Lean accepts, draws graphs, and reads the rest of the project. In **Seminar** it convenes a few members, each with its own objective (a Prover, a Skeptic, a Formalizer…), who work on the document at the same time while you follow what each one is doing. Every change is marked, listed step by step, and undone in one click. Only Lean can make a statement *verified*, even in Auto.
+- **Manual, Auto, Seminar or Council.** In **Manual** the collaborator proposes and you decide. In **Auto** it does the work itself: it edits the document, writes Lean and checks it until Lean accepts, draws graphs, and reads the rest of the project. In **Seminar** a Chair assesses the request and recruits the team it needs from 42 roles (Provers, Skeptics, Counterexample Hunters, Formalizers, Statement Auditors, Literature Researchers…), as small as one agent or as large as the budget allows, and steers it as results come in. In **Council** a Research Council also reviews the plan, settles disputes and checks the result. Agents share findings, and only the runtime decides what stands: a claim is established by an independent review, disproved by a confirmed counterexample, and verified only by Lean with its statement audited. Every change is marked, listed step by step, and undone in one click.
+- **See who did what, and what it cost.** Each role has its own face. You see who was recruited and why, what each agent is working on with which model and effort, every finding with its evidence, the Council's positions, and the requests and tokens spent. Set limits on requests, time, tokens and tool calls per session and requests per day; a session that reaches one stops, keeps what it found and can continue. Settings shows what inference used, by role, model, mode and day, with the provider's counts kept apart from estimates.
+- **Measure whether the team helps.** A built-in benchmark runs a Generalist alone, three Provers, a Prover and a Skeptic, the Seminar and the Council on claims with known answers, under the same limits, and reports correctness, invalid acceptances and cost ([BENCHMARK.md](docs/BENCHMARK.md)).
 - **Check proofs with Lean 4.** Generate Lean code using Mathlib, run **Check with Lean**, inspect errors or dependencies on `sorry`, and mark a step verified only when the checker accepts it under the app's checks.
 - **Bring in your research.** Import PDFs, photos of handwritten notes or a blackboard, LaTeX, Markdown, Word, HTML, Jupyter notebooks, CSV or code. A vision model transcribes them into statements with statuses, figures are copied straight from the PDF, and every paragraph links back to its page in the original.
 - **Graph in 2D and 3D.** `graph` and `graph3d` blocks put a graphing calculator in the document: curves, implicit curves, regions, polar and parametric plots, sliders you can play, surfaces and curves in space. The collaborator can draw them too.
@@ -50,7 +52,7 @@ This separates **exploration**, which AI can help accelerate, from **verificatio
 | Area | Implementation |
 | --- | --- |
 | Desktop and UI | [Tauri](https://tauri.app), Rust, React, TypeScript |
-| AI collaboration | Sign in with ChatGPT (OAuth + PKCE), or connect to local [Ollama](https://ollama.com) models; a reasoning effort per model, from Instant to Max as each model allows; Manual proposals, an Auto agent with document, Lean and graph tools, or a Seminar of agents working at once |
+| AI collaboration | Sign in with ChatGPT (OAuth + PKCE), or connect to local [Ollama](https://ollama.com) models; a reasoning effort per model, from Instant to Max as each model allows; Manual proposals, an Auto agent with document, Lean and graph tools, or a Seminar or Council of agents recruited for the request, under budgets you set |
 | Formal checking | Lean 4, Mathlib, `lake env lean`, theorem/axiom inspection |
 | Imports and graphs | pdf.js (text layer, rendering, figure detection), vision models, three.js, an expression language compiled without `eval` |
 | Documents | Local JSON files, autosave, versions, per-document conversation threads; LaTeX (amsart, BibTeX) export, print to PDF, shared folders and `.theoremis` files |
@@ -101,9 +103,10 @@ See [DEVELOPMENT.md](docs/DEVELOPMENT.md) for testing, architecture, Ollama and 
 ```text
 app/
   src/                 React + TypeScript UI
-  src-tauri/src/       Rust backend (ChatGPT, Ollama, Lean, storage)
+  src/lib/research/    research sessions: roles, runtime, findings, Council, benchmark
+  src-tauri/src/       Rust backend (ChatGPT, Ollama, Lean, storage, usage)
 site/                  theoremis.com static site
-docs/                  screenshots, developer and release documentation
+docs/                  screenshots, developer, release and benchmark documentation
 architecture.md        how Theoremis works, and why it is built this way
 .github/workflows/     CI and cross-platform releases
 ```

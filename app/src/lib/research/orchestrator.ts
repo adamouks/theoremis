@@ -11,9 +11,9 @@ import { remember, type AgentEnv, type Handles } from "../agent";
 import { agentLoop, type Mind } from "../agentLoop";
 import { inference as appInference, ProviderStopped, Refused, type InferenceManager } from "../inference";
 import { newId } from "../text";
-import type { AgentChange, ChatMessage, Doc, ModelInfo, ModelRef, StoredLeanCheck, ToolCall, ToolSpec } from "../types";
+import type { AgentChange, ChatMessage, Doc, ModelInfo, StoredLeanCheck, ToolCall, ToolSpec } from "../types";
 import { addRecord, NO_USAGE, type CollaborationMode, type UsageRecord } from "../usage";
-import { BudgetLedger, NOTHING_SPENT, type BudgetLimits, type ResearchSettings, type StopReason } from "./budget";
+import { BudgetLedger, type ResearchSettings, type StopReason } from "./budget";
 import { describeResearch, namer, plainReport } from "./describe";
 import { Findings } from "./findings";
 import { ADVISE, agentMessages, chairPlanMessages, chairSteerMessages, councilMessages, PLAN_RESEARCH, STEER_RESEARCH, synthesisMessages } from "./prompts";
@@ -32,43 +32,12 @@ import {
   type ResearchSession,
 } from "./types";
 
+export { interrupted, newSession } from "./session";
+
 /** Requests kept on the record per session, newest last. */
 const MAX_CALLS = 400;
 /** How long requests still running at the time limit may finish before they are cancelled. */
 const DEADLINE_GRACE_MS = 60_000;
-
-export function newSession(o: { mode: "seminar" | "council"; model: ModelRef; effort?: string; limits: BudgetLimits; leanReady: boolean; now?: number }): ResearchSession {
-  const now = o.now ?? Date.now();
-  return {
-    id: newId(),
-    mode: o.mode,
-    stage: "assessing",
-    model: o.model,
-    ...(o.effort ? { effort: o.effort } : {}),
-    agents: [],
-    findings: [],
-    evidence: [],
-    help: [],
-    council: [],
-    events: [],
-    direction: [],
-    limits: o.limits,
-    spent: { ...NOTHING_SPENT },
-    usage: { ...NO_USAGE },
-    calls: [],
-    changes: [],
-    runs: 1,
-    leanReady: o.leanReady,
-    startedAt: now,
-    checkpointAt: now,
-  };
-}
-
-/** Marks a session the app was closed under as suspended, so it can be continued. */
-export function interrupted(session: ResearchSession, now = Date.now()): ResearchSession {
-  const agents = session.agents.map((a) => (a.state === "working" ? { ...a, state: "suspended" as const, reason: "The app closed while it worked." } : a));
-  return { ...session, agents, stage: "suspended", stop: { kind: "restart", detail: "The app closed while the session was running." }, finishedAt: session.finishedAt ?? now };
-}
 
 export interface ResearchDeps {
   session: ResearchSession;

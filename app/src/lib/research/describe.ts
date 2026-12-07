@@ -2,9 +2,8 @@
 // runtime writes itself when the session can't afford a synthesis (a budget ran out, the
 // provider stopped), so findings are never left unreported.
 
-import { STATUS_LABELS, STATUS_ORDER } from "./findings";
 import { ROLES } from "./roles";
-import type { Finding, ResearchSession } from "./types";
+import { STATUS_LABELS, STATUS_ORDER, type CouncilPosition, type CouncilSession, type Finding, type ResearchSession } from "./types";
 
 /** An agent's name in a session, by id. */
 export function namer(session: Pick<ResearchSession, "agents">): (id: string) => string {
@@ -61,4 +60,18 @@ export function plainReport(session: ResearchSession): string {
   if (next.length) parts.push(`**Still open**\n${next.join("\n")}`);
   if (open.length) parts.push("Continue picks up where it stopped, without repeating what was done.");
   return parts.join("\n\n");
+}
+
+/** A Council member's position in a paragraph: its assessment, concerns and recommendations. */
+export function describePosition(p: CouncilPosition): string {
+  const concerns = p.concerns.length ? ` Concerns: ${p.concerns.join("; ")}.` : "";
+  const recs = p.recommendations.map((r) => `${r.action}${r.role ? ` ${r.role}` : ""}${r.agent ? ` ${r.agent}` : ""}${r.finding ? ` ${r.finding}` : ""}${r.objective ? `: ${r.objective}` : ""}${r.requirement ? ` (requirement: ${r.requirement})` : ""} (${r.why})`);
+  return `${p.assessment}${concerns}${recs.length ? ` Recommends: ${recs.join("; ")}.` : ""}`;
+}
+
+/** Each member's latest position in a sitting, by name. */
+export function describePositions(council: CouncilSession, names: (id: string) => string): string {
+  const latest = new Map<string, CouncilPosition>();
+  for (const p of council.positions) latest.set(p.by, p);
+  return [...latest.values()].map((p) => `${names(p.by)}: ${describePosition(p)}`).join("\n\n");
 }

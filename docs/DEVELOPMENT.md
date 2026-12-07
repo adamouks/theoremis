@@ -54,10 +54,14 @@ app/src/                      React + TypeScript interface
   lib/doc.ts                  Statuses, equation numbering, block labels, proposals
   lib/prompts.ts              Collaborator modes and requests to the model
   lib/useWorkspace.ts         Projects, documents, autosave
-  lib/useCollaborator.ts      Thread streaming, revisions, suggestions, Auto and Seminar runs
+  lib/useCollaborator.ts      Thread streaming, revisions, suggestions, Auto runs, research sessions
   lib/agent.ts                Auto mode's tools, block handles and Undo
-  lib/agentLoop.ts            The loop of model and tools, shared by Auto and Seminar members
-  lib/seminar.ts              Seminar mode: convening members, running them at once
+  lib/agentLoop.ts            The loop of model and tools, shared by Auto and every research agent
+  lib/inference.ts            Every model request: provider queues, budgets, daily caps, retries, usage
+  lib/usage.ts                What a request used, attributed, with counts apart from estimates
+  lib/research/               Seminar and Council: roles and faces, the runtime and scheduler,
+                              budgets, routing, findings, the Council, prompts, the benchmark
+  lib/seminar.ts              Seminar replies from before research sessions, for later turns
   lib/latexExport.ts          A document as an amsart source; lib/exportDocument.ts saves it
   lib/zip.ts                  ZIP writing, for exports and shared documents
   lib/macros.ts, bibtex.ts    A document's macros and references; lib/citations.ts, its \cite
@@ -81,8 +85,9 @@ app/src-tauri/src/            Rust backend
   lean/check.rs               Input screening, theorem/axiom inspection, verdict parsing
   providers/mod.rs            Chat messages (with images) shared by the providers
   providers/ollama.rs         Ollama tags, vision capability, streamed chat
-  settings.rs                 Settings persistence
+  settings.rs                 Settings persistence; research limits checked
   storage.rs                  Project/document files and their media
+  usage.rs                    What inference used, by day, kept in usage.json
 ```
 
 Desktop-app network requests run in the Rust backend, keeping credentials out of the webview and avoiding browser CORS restrictions. Model output streams to React over a Tauri channel; cancellation drops the underlying HTTP request.
@@ -117,17 +122,20 @@ The check refuses code involving `#eval`, `run_cmd`, custom elaborators/macros/s
 
 AI-generated reasoning is always labeled *not verified* until a separately checked proof meets the app's verification criteria.
 
-## Manual, Auto and Seminar
+## Manual, Auto, Seminar and Council
 
-The switch in the collaborator's composer (or `⌘K` → **Collaborator: switch to Auto** / **switch to Seminar**) sets how the collaborator works. It's saved in settings as `autoMode`, with `seminar` beside it.
+The switch in the collaborator's composer (or `⌘K` → **Collaborator: switch to Auto** / **switch to Seminar** / **switch to Council**) sets how the collaborator works. It's saved in settings as `autoMode`, with `seminar` and `council` beside it.
 
 - **Manual** (the default): replies propose rewrites and additions, which you accept, edit or reject.
 - **Auto**: the collaborator uses tools to read and edit the document, set statuses (open, tested, draft), check Lean files, check graph code, and read other documents in the project. It loops, up to 24 rounds of tool calls per reply, until it's done, and then summarizes.
-- **Seminar**: the collaborator convenes up to four members, each with a role and an objective it states in its own words (a Prover, a Skeptic, a Formalizer…), who work on the document at the same time with the Auto tools, up to 12 rounds each. A member can't overwrite a block another has changed since it last read it. The collaborator then sums up from their reports. With Ollama the members take turns.
+- **Seminar**: a research session. The Chair assesses the request and recruits the smallest sufficient team from 42 roles, each agent with a specialization, an objective, its blocks and the results it waits for; the agents work at the same time within the session's limits, share findings, and the Chair redirects, retires or adds to them as results come in. A Synthesizer writes the reply. An agent can't overwrite a block another has changed since it last read it. With Ollama the agents take turns.
+- **Council**: a Seminar with the Research Council, which reviews the plan, takes conflicting findings, significant claims and stagnation, and reviews the result. A Seminar can call it too, when **Call the Council when needed** is on in Settings.
 
-Each reply lists its steps (in Seminar, under each member), blocks it wrote carry an **AUTO** tag until you edit them, and **Undo all** takes back every change. A statement becomes *verified* in Auto only when Lean accepts a named theorem for it with no `sorry` and only standard axioms; its note then reads "checked in Lean (Auto)".
+Each reply lists its steps (in a session, under each agent), blocks it wrote carry an **AUTO** tag until you edit them, and **Undo all** takes back every change. A statement becomes *verified* in Auto only when Lean accepts a named theorem for it with no `sorry` and only standard axioms; its note then reads "checked in Lean (Auto)". In a session, a finding is verified only when, in addition, an auditor other than whoever ran the check confirms the Lean statement says what the finding claims.
 
-Auto and Seminar need a model that calls tools: any ChatGPT model, or an Ollama model with the `tools` capability (for example `qwen3`, `llama3.1` or `mistral-small`). With others, they work like Manual. How they work is in [architecture.md](../architecture.md#auto-mode).
+What a session may spend (requests, minutes, agents at once, tool calls, tokens, the Chair's and the Council's share) and the requests a day per provider are set in **Settings → Seminar and Council**. A session that reaches a limit stops, keeps what it found, writes it up, and can be continued. **Settings → Usage** shows what inference used; **Settings → Benchmark** compares the ways of working on problems with known answers ([BENCHMARK.md](BENCHMARK.md)).
+
+Auto, Seminar and Council need a model that calls tools: any ChatGPT model, or an Ollama model with the `tools` capability (for example `qwen3`, `llama3.1` or `mistral-small`). With others, they work like Manual. How they work is in [architecture.md](../architecture.md#auto-mode) and [architecture.md](../architecture.md#research-sessions-seminar-and-council).
 
 ## Importing research
 
@@ -198,6 +206,8 @@ Use `Ctrl` in place of `⌘` on Windows and Linux.
 | Documents and threads | Individual JSON files in `workspace/documents/` |
 | Images, figures, attachments, imported originals | `workspace/assets/<document id>/`, removed with the document |
 | Earlier versions | `workspace/history/<document id>/`, up to sixty, removed with the document |
+| What inference used | `usage.json` in app data, totals by day; cleared from **Settings → Usage** |
+| Benchmark results | The webview's local storage, until cleared or replaced by the next benchmark |
 
 The workspace can be moved to a folder of your choosing (**Settings → Workspace**), such as one Dropbox, iCloud Drive or OneDrive shares; it's then in a `Theoremis` folder there, and `settings.json` records where.
 | Mathlib project | `lean/TheoremisMath` in app data (`~/.elan` for Lean) |

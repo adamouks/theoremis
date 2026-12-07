@@ -10,10 +10,11 @@ import { notationForPrompt } from "../notation";
 import { capped, HOUSE_RULES, WHOLE } from "../prompts";
 import type { ChatMessage, Doc, ToolSpec } from "../types";
 import type { BudgetLimits, BudgetSpent } from "./budget";
+import { describePosition, describePositions } from "./describe";
 import { describeFinding, digest, findingHeading, STATUS_LABELS } from "./findings";
 import { COUNCIL_ROLES, FAMILY_LABELS, RECRUITABLE, ROLES, type RoleFamily } from "./roles";
 import type { Facilities } from "./tools";
-import type { AgentInstance, CouncilPosition, CouncilSession, Finding, HelpRequest, ResearchAssessment } from "./types";
+import type { AgentInstance, CouncilSession, Finding, HelpRequest, ResearchAssessment } from "./types";
 
 /** What every research agent works by. */
 export const RESEARCH_RULES = `You are one agent of a research team in Theoremis, working on a mathematician's request. The team shares its results as findings (F1, F2, …), and the runtime, not any agent, decides where each finding stands:
@@ -354,18 +355,6 @@ export function councilMessages(o: {
     { role: "system", content: system },
     { role: "user", content: parts.join("\n\n") },
   ];
-}
-
-export function describePosition(p: CouncilPosition): string {
-  const concerns = p.concerns.length ? ` Concerns: ${p.concerns.join("; ")}.` : "";
-  const recs = p.recommendations.map((r) => `${r.action}${r.role ? ` ${r.role}` : ""}${r.agent ? ` ${r.agent}` : ""}${r.finding ? ` ${r.finding}` : ""}${r.objective ? `: ${r.objective}` : ""}${r.requirement ? ` (requirement: ${r.requirement})` : ""} (${r.why})`);
-  return `${p.assessment}${concerns}${recs.length ? ` Recommends: ${recs.join("; ")}.` : ""}`;
-}
-
-export function describePositions(council: CouncilSession, names: (id: string) => string): string {
-  const latest = new Map<string, CouncilPosition>();
-  for (const p of council.positions) latest.set(p.by, p);
-  return [...latest.values()].map((p) => `${names(p.by)}: ${describePosition(p)}`).join("\n\n");
 }
 
 // ---------------------------------------------------------------------------

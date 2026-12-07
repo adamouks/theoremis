@@ -206,6 +206,38 @@ describe("the benchmark", () => {
     expect(halted).toBe("Generalist alone on “30 divides n⁵ − n” couldn't finish: You've hit your usage limit.");
   });
 
+  it("doesn't score a run whose requests the provider refused as a wrong answer", async () => {
+    const refused = "ChatGPT returned 400: The model large does not exist.";
+    for (const script of [
+      // Everything refused, the synthesis included.
+      (() => {
+        const s = provable(problem("fifth-powers"));
+        s.agents!.Generalist = { turns: [{ fail: refused, sticky: true }] };
+        return s;
+      })(),
+      // The agent refused every time; the synthesis would have gone through, from nothing.
+      (() => {
+        const s = provable(problem("fifth-powers"));
+        s.agents!.Generalist = { turns: [{ fail: refused }] };
+        return s;
+      })(),
+    ]) {
+      const { results, halted } = await runBenchmark({
+        problems: [problem("fifth-powers")],
+        architectures: ARCHITECTURES.filter((a) => a.id === "generalist"),
+        model: { provider: "chatgpt", model: "large" },
+        limits: LIMITS,
+        settings: { ...DEFAULT_RESEARCH },
+        models: MODELS,
+        facilities: { lean: false, literature: false },
+        tools: { lean: async () => Promise.reject(new Error("Lean isn't set up here.")) },
+        inference: new InferenceManager({ transport: scriptedProvider({ "fifth-powers": script }), sleep: async () => {} }),
+      });
+      expect(results).toEqual([]);
+      expect(halted).toBe(`Generalist alone on “30 divides n⁵ − n” couldn't finish: ${refused}`);
+    }
+  });
+
   it("runs each pair more than once when asked, to show how much results vary", async () => {
     const provider = scriptedProvider({ "fifth-powers": provable(problem("fifth-powers")) });
     const { results } = await runBenchmark({

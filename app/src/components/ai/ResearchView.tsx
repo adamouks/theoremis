@@ -5,10 +5,9 @@
 
 import { useMemo, useState } from "react";
 import { effortLabel } from "../../lib/effort";
-import { STATUS_LABELS, STATUS_ORDER } from "../../lib/research/findings";
-import { describePositions } from "../../lib/research/prompts";
+import { describePositions } from "../../lib/research/describe";
 import { COUNCIL_ROLES, ROLES } from "../../lib/research/roles";
-import { LIVE_STAGES, type AgentInstance, type CouncilSession, type Finding, type FindingAssessment, type FindingStatus, type ResearchSession } from "../../lib/research/types";
+import { LIVE_STAGES, STATUS_LABELS, STATUS_ORDER, type AgentInstance, type CouncilSession, type Finding, type FindingAssessment, type FindingStatus, type ResearchSession } from "../../lib/research/types";
 import type { Doc, LeanOutcome, Paper } from "../../lib/types";
 import { formatTokens, tokenSplit } from "../../lib/usage";
 import { ChevronDown, Retry } from "../Icons";

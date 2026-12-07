@@ -8,7 +8,7 @@ import { inference } from "./inference";
 import { loadAttachmentImages } from "./attachments";
 import { buildAgentMessages, buildMessages, buildQueryMessages, DEFAULT_REQUESTS, history, instructionsFor, latestRequest, readQueries, threadImages } from "./prompts";
 import { limitsFrom, type ResearchSettings } from "./research/budget";
-import { interrupted, newSession, runResearch } from "./research/orchestrator";
+import { interrupted, newSession } from "./research/session";
 import { READ_ONLY_TOOLS } from "./research/roles";
 import { LIVE_STAGES, type AgentInstance, type ResearchSession } from "./research/types";
 import { deriveTitle, newId } from "./text";
@@ -248,6 +248,8 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
       };
       const asked = latestRequest(thread, images, systemPrompt);
       try {
+        // The runtime loads when a session first runs, not with the interface.
+        const { runResearch } = await import("./research/orchestrator");
         await runResearch({
           session,
           doc: () => transactDocument(doc.id, (d) => ({ doc: d, result: d }), "meta"),

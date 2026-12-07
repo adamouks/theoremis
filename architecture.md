@@ -15,10 +15,12 @@ Theoremis is a desktop app with two halves joined by Tauri's IPC, plus a separat
 │  App.tsx ── Sidebar · DocumentView (blocks) · Collaborator · dialogs           │
 │     │                                                                          │
 │     ├─ useWorkspace     documents in memory, autosave                          │
-│     ├─ useCollaborator  threads, replies, revisions, Auto and Seminar runs     │
+│     ├─ useCollaborator  threads, replies, revisions, Auto, research sessions   │
 │     ├─ useImport        files → documents, part by part                        │
 │     ├─ useLean          Lean status, setup, checks                             │
 │     ├─ components/ai/   the collaborator's reasoning, runs and sources         │
+│     ├─ lib/inference.ts every model request: queues, budgets, retries, usage   │
+│     ├─ lib/research/    roles, runtime, findings, the Council, the benchmark   │
 │     └─ lib/             pure logic: numbering, prompts, transcripts, graphs…   │
 │                                                                                │
 └───────────────┬────────────────────────────────────────────┬───────────────────┘
@@ -30,7 +32,8 @@ Theoremis is a desktop app with two halves joined by Tauri's IPC, plus a separat
 │  lean/            elan + Mathlib setup, screening and running checks           │
 │  storage.rs       documents, media, versions; never saves over others' edits   │
 │  references.rs    papers by arXiv id or DOI, and searches of arXiv and Crossref│
-│  settings.rs      settings.json                                                │
+│  settings.rs      settings.json, research limits checked                       │
+│  usage.rs         usage.json: what inference used, by day and by whom          │
 └────────────────────────────────────────────────────────────────────────────────┘
         │ HTTPS                       │ HTTP (localhost)          │ processes
    ChatGPT, arXiv, Crossref      Ollama server              elan / lake / lean
@@ -68,8 +71,8 @@ status a person chose.
 original/proposed comparison, new material as a dashed suggestion block, and both can be
 undone after accepting. In **Auto** mode, which the person switches on, it works on the
 document itself with tools. Every change it makes is recorded on its reply and marked in the
-gutter, and one click undoes them all. **Seminar** mode is Auto with several members working
-at once, under the same rules and with one Undo for all of them. Even in Auto it can't mark
+gutter, and one click undoes them all. **Seminar** and **Council** modes run a team of agents
+under the same rules, with one Undo for all of them. Even in Auto it can't mark
 anything proved or adopted,
 which are judgments only the mathematician can make, and it can mark a statement verified
 only by getting Lean to accept a proof. Imports also write on their own, but only into a new
@@ -150,10 +153,10 @@ saves, so a save of this app's own is never mistaken for someone else's.
 
 `useCollaborator` drives a conversation; `lib/prompts.ts` decides what the model sees.
 
-The collaborator works in one of three ways, switched in the composer and saved in settings
-(`autoMode`, and `seminar` beside it): **Manual** (the default), where replies propose;
-**Auto**, where it acts; and **Seminar**, where several members it convenes act at once (both
-below).
+The collaborator works in one of four ways, switched in the composer and saved in settings
+(`autoMode`, with `seminar` and `council` beside it): **Manual** (the default), where replies
+propose; **Auto**, where it acts; **Seminar**, where a team the Chair recruits works on the
+request at once; and **Council**, a Seminar the Research Council oversees (all below).
 
 **What a request contains.** The system message holds the collaborator's rules (rigor, the
 "Proposed revision" / "Proposed addition" conventions, the graph syntax), the person's own
@@ -245,46 +248,211 @@ Auto needs a model that calls tools (`callsTools` in `lib/types.ts`): every Chat
 Ollama models whose `/api/show` capabilities include `tools`. With any other model, Auto
 works like Manual and the composer says so.
 
-### Seminar mode
+### Research sessions: Seminar and Council
 
-In Seminar mode the collaborator chairs a small seminar on the request (`runSeminar` in
-`useCollaborator`, its pieces in `lib/seminar.ts`):
+A Seminar or Council reply is a research session (`runResearch` in
+`lib/research/orchestrator.ts`, started by `runSession` in `useCollaborator`). The Chair
+assesses the request and recruits the smallest team that is sufficient; there is no fixed
+number of members. The team works through a runtime that owns everything deterministic, and a
+Synthesizer writes the reply.
 
 ```
-the chair: one request whose only tool is convene
-   │   members: a role, an objective in the member's own words, the blocks it concerns
+the Chair assesses the request (plan_research) ──► recruits a team: for each agent a role, a
+   │                    specialization, one objective, its blocks, and whose results it needs
    ▼
-the members work at the same time, each in its own Auto loop, on the one document
-   │   ChatGPT: three at a time · Ollama: one at a time
+the scheduler runs the team: so many at once, each after the results it waits for
+   │      agents share findings (record_finding, assess_finding); the runtime decides standing
    ▼
-the chair: one request without tools, from the members' reports ──► the reply
+the Chair reassesses as results come in (steer_research): recruit, redirect, retire, suspend,
+   │      resume, say what a finding must have, take it to the Council, conclude
+   │      the Council sits on the plan (Council mode), on conflicts, significant claims or
+   │      stagnation (if escalation is on), and on the result
+   ▼
+the Synthesizer writes the reply from the findings and their standing
 ```
 
-- **The chair only convenes.** Its request offers one tool, `convene`: one to four members,
-  each with a role that fits the request (Prover, Skeptic, Formalizer, Illustrator, Editor…),
-  an objective in its own voice, and its blocks. `readConvene` trims what comes back and tells
-  two members with one role apart ("Prover 2"). A chair that names nobody gets one member who
-  takes the whole request.
-- **A member is an Auto reply with a brief.** It gets the Auto rules and tools, its
-  objective, the others' objectives and its blocks (`buildMemberMessages`), and runs
-  `agentLoop` for up to 12 rounds. What it says last is its report to the chair.
-- **Members don't overwrite each other.** Each remembers every block's text as it last saw
-  it (`AgentEnv.seen`, updated by `read_document` and by its own changes). An edit or deletion
-  of a block that has changed since is refused, with a result telling the member to read the
-  document again. The check and the change run in one `transactDocument`, so nothing slips in
-  between. Adding blocks is always allowed.
-- **One Undo for the seminar.** Every member's changes go into one list in the order they
-  happened, so `undoRun` takes them back newest first, across members.
-- **Stop reaches everyone.** The hook tracks every request in flight for the reply
-  (`inFlight`), and Stop cancels them all. Members still waiting don't start, and the
-  summary is skipped.
-- **Concurrency follows the provider** (`concurrency`). ChatGPT serves members together,
-  three at a time, and a fourth starts when one finishes. A local Ollama model would only
-  queue them, so they take turns.
-- **Later turns know who did what.** The history sends the summary with each member's role,
-  objective and steps (`describeSeminar`).
+The rule that shapes it: **anything deterministic belongs to the runtime, never to a model.**
+Scheduling, dependencies, budgets, routing, a finding's standing and verification bookkeeping
+are code with tests. Agents do the mathematics and the judging; the runtime keeps the books.
 
-Seminar needs a model that calls tools, as Auto does, and works like Manual without one.
+#### Roles and faces
+
+`lib/research/roles.ts` holds 42 roles in eight families: orchestration (Generalist, Chair,
+Strategist, Synthesizer), discovery (Prover, Conjecturer, Lemma Builder and four more),
+critical reasoning (Skeptic, Counterexample Hunter, Proof Auditor and three more), formal
+mathematics (Formalizer, Statement Auditor and three more), computation (six), academic
+research (five), communication (four), and the Council (Research Director, Methodologist,
+Chief Skeptic, Chief Verifier, Adjudicator). Each role has a description, instructions, the
+tools it may use, what it needs from this computer (Lean, the literature search: required or
+preferred), a reasoning tier with its rounds, and who brings it in (`recruitedBy`): the app
+runs the Generalist and the Chair, the Chair recruits 35 roles, and the runtime convenes the
+Council's five.
+
+- **A role is a function, not a person.** The Chair pairs it with a specialization ("a Prover
+  in analytic number theory") when it recruits an instance. Two instances of one role are told
+  apart by name ("Prover 2"), and only for genuinely different approaches or replication.
+- **Critics and the Council don't write.** Their tools read, record findings and assess; only
+  roles whose work is the document may change it (`registry.test.ts` holds this).
+- **Every role has a permanent face** (`lib/research/identity.ts`): one of seven shapes in one
+  of six colours, the 42 pairs one each, the same whatever the conversation, model or order of
+  recruitment. The faces are bot-avatars' plush bodies (Libraries.dev's fabric avatars);
+  pentagon, diamond and trapezoid are outlines drawn the way the library draws its own. The
+  Generalist is the blue circle. A face only represents a role: a name always goes with it,
+  and nothing about recruitment depends on it (`components/ai/AgentAvatar.tsx`).
+- **Older names still read.** Roles models or older seminars named differently ("Librarian",
+  "Critic") map to the registry through `roleFromName`.
+
+#### Inference, budgets and usage
+
+Every request in the app, in every mode, goes through one `InferenceManager`
+(`lib/inference.ts`):
+
+- **Queues per provider.** ChatGPT serves four requests at once, a local Ollama model one; a
+  session's own limit on agents at once applies within that.
+- **Reserves before it sends.** A research request reserves its share of the session's budget
+  (`BudgetLedger` in `lib/research/budget.ts`) before it goes out, so agents working at once
+  can't together overshoot a limit. Requests, the Chair's and the Council's share of them, and
+  tool calls are exact. Tokens are reserved on a conservative estimate and settled with the
+  provider's count, so the only possible overshoot is a reply longer than its reservation.
+  The ledger holds one request and one coordination request back for the synthesis.
+- **Enforces the daily caps** set in Settings, per provider, for every reply in every mode.
+- **Retries what is transient** with backoff, and tells a rate limit, an exhausted plan
+  allowance and a fatal error apart (`classifyFailure`). An allowance or a rate limit that
+  outlasts the retries suspends the session rather than failing it.
+- **Measures every request** and attributes it to the provider, model, effort, role and
+  instance, mode, project and session. Counts the provider reported are kept apart from
+  estimates made from the text; a number the provider didn't give stays missing, never made
+  up. Rust keeps the totals by day in `usage.json` (`usage.rs`); Settings, Usage shows them by
+  role, model, mode, effort or provider, with the plan's windows when ChatGPT reports them.
+
+When a limit is reached the session stops, keeps everything it found, and writes it up:
+with a synthesis if the reserve allows, otherwise with a report the runtime writes itself
+(`plainReport` in `lib/research/describe.ts`). **Continue** resumes from where it stopped with
+a fresh allowance. The limits are in Settings, Seminar and Council, kept in `settings.json` and
+checked in `settings.rs`.
+
+#### The runtime
+
+- **The session is the record.** `ResearchSession` (`lib/research/types.ts`) holds the team,
+  the findings, the Council's sittings, an event log and what was spent. It is written into
+  the reply as it changes, so a session stopped by the person, a budget, the provider or a
+  restart (`interrupted`) resumes without repeating work.
+- **The scheduler** (`lib/research/scheduler.ts`) queues agents whose dependencies are met
+  and holds the rest. A dependency that failed or was retired still releases its dependents,
+  who are told what happened; a suspended one holds them. `headroom` keeps room for each
+  recruit's minimum (three requests) and for the Chair's next reassessment, and `allocate`
+  shares rounds by what each role asks for. The scheduler runs only the team: the Chair, the
+  Council's members and the Synthesizer are the runtime's (`recruitedBy: "runtime"`) and run
+  when it needs them.
+- **Routing** (`lib/research/routing.ts`) gives each agent a model and effort. The person's
+  choice is the ceiling: no agent gets a stronger effort, or another provider. Within it,
+  effort follows the work (deep for proofs, audits and formalization; less for lookups and
+  edits), steps up after a failure and down as the budget runs low, and light work may go to
+  a smaller model of the same provider when the person allows it.
+- **Agents don't overwrite each other.** Each remembers every block as it last saw it
+  (`AgentEnv.seen`); an edit to a block that has changed since is refused with a result
+  telling the agent to read it again. All changes go into one list, so one Undo takes back the
+  whole session, newest first.
+- **No team, no stall.** A plan that names nobody, or only roles that can't be recruited here,
+  falls back to one Generalist who takes the request as a whole, and says why. A round in
+  which nothing moves convenes the Council on the stagnation if it can; a second ends the
+  session with no-progress rather than spend the budget going round.
+- **Stop reaches everyone.** Every request in flight is cancelled; at a time limit, requests
+  still running get a short grace before they are.
+
+#### Shared research state
+
+Agents share findings (`lib/research/findings.ts`) instead of each re-reading everything: a
+claim, lemma, proof, counterexample, computation, formal statement, reference, strategy,
+failed approach or question, with who recorded it, its evidence and what it depends on. The
+runtime alone decides a finding's standing, by fixed rules; no agent and no number of agents
+can assert it:
+
+| Standing | When |
+| --- | --- |
+| Verified | Lean accepted its formal statement with no axioms beyond the standard ones, and an auditor other than whoever ran the check confirmed the Lean statement says what the finding claims |
+| Established | An independent reviewer of a critical role supported it, no objection is open, and everything it rests on is established or verified; or a proof recorded about it is established |
+| Disproved | A counterexample recorded about it is itself established or verified. An argument alone never disproves |
+| Challenged | An objection is open, or something it rests on was disproved |
+| Proposed, conjectured | Nobody has checked it yet |
+
+- **Evidence is the runtime's own.** An assessment cites Lean checks and computations by the
+  ids the runtime gave them when they ran, so nobody can cite a check that didn't happen.
+- **Objections stay open until answered.** Only whoever raised one, or an independent Proof
+  Auditor, Chief Verifier or Adjudicator, can resolve it. Supporting your own finding, or
+  recording the same claim again, changes nothing.
+- **Exact computation** (`lib/research/compute.ts`): rational arithmetic with BigInt wherever
+  the expression allows, double precision where it doesn't, and the result says which. A check
+  over finitely many cases is reported as evidence about those cases, never as a proof.
+- **Each agent sees what its objective needs** (`lib/research/prompts.ts`): the request, its
+  own blocks whole and the rest in outline, the most relevant findings with their statements
+  unshortened, and the team's direction.
+
+#### The Council
+
+The Council advises; it never decides what is true. Its members are runtime agents, and each
+sitting is composed for its reason (`COMPOSITION` in the orchestrator):
+
+| Sitting | Members |
+| --- | --- |
+| Council mode, on the plan | Research Director, Methodologist, Chief Skeptic, and the Chief Verifier when the request has a formal side |
+| Conflicting findings | Adjudicator, Chief Skeptic, Chief Verifier |
+| A significant claim established | Chief Verifier, Chief Skeptic |
+| Stagnation | Research Director, Methodologist |
+| The Chair asks | Research Director, Methodologist, Chief Skeptic |
+| On the result | Chief Verifier, Chief Skeptic, and the Adjudicator if findings conflict |
+
+Each member forms a position on its own (`advise`: an assessment, concerns and
+recommendations), then, if the budget allows, reviews the others' before the Chair acts.
+Agents recruited on its advice are marked as the Council's. A sitting the coordination share
+can't pay for is made smaller or declined, and the decline is logged. In Council mode the
+Council sits on the plan, on the result, and whenever a conflict, a significant claim or
+stagnation calls for it. In a Seminar it sits only for those, or when the Chair asks it to
+review the plan, and only with **Call the Council when needed** on.
+
+#### What the person sees
+
+`ResearchView` (`components/ai/ResearchView.tsx`) shows, concisely and with detail a click
+away: who was recruited, by the Chair or on the Council's advice, and why; each agent's face,
+role, specialization, objective, model, effort and state, with the reason when it is waiting,
+suspended, retired or failed; the findings by standing, with who recorded and who reviewed
+them, their evidence and the blocks they concern; the Council's sittings and positions; the
+event log; and what the session spent against its limits (counted tokens apart from estimated
+ones) and why it stopped. A thinking orb beside each working agent says what kind of work it
+is doing.
+
+#### Measuring it
+
+Whether more agents do better mathematics is measured, not assumed: `lib/research/benchmark.ts`
+runs five set-ups (a Generalist alone, three independent Provers, a Prover and a Skeptic, the
+Seminar, the Seminar with the Council) on claims whose answers are known, under the same
+limits. Settings, Benchmark runs it with a real model. See `docs/BENCHMARK.md`.
+
+#### Coming from the four-member Seminar
+
+Before research sessions, a Seminar reply was a chair that convened one to four members with a
+single `convene` tool, each running an Auto loop of up to twelve rounds, three at a time.
+
+- **Old replies still read.** They carry `seminar` (`SeminarRun`) rather than `research`, and
+  are shown by `SeminarView` and described to later turns by `describeSeminar` (`lib/seminar.ts`,
+  kept for them alone). Documents need no migration: Rust stores them opaquely, and both fields
+  stay readable.
+- **Settings gain fields with defaults.** `settings.json` gains `council` (Council mode, which
+  takes precedence over `seminar`) and `research` (the limits, the daily caps, escalation and
+  light-task routing); `serde(default)` fills them in for older files.
+- **Usage is new.** `usage.json` starts empty; clearing it in Settings also restarts the day's
+  counts for the daily caps. Benchmark runs are recorded with the mode `benchmark` and the
+  project `benchmark`, so they can be told apart from work on documents.
+- **What replaced what.** The member cap (`MAX_MEMBERS`), the round cap (`MEMBER_ROUNDS`) and
+  `concurrency` gave way to the budget, the scheduler and the provider queues; the chair's
+  prompt gave way to the role registry and `plan_research`/`steer_research`.
+- **`recruitedBy` on an instance** says who brought it in: `chair`, `council` (the Chair, on
+  the Council's advice), or `runtime` (the Chair itself, the Council's members and the
+  Synthesizer, which the scheduler never runs). On a role, `recruitedBy` says who may bring it
+  in: `app`, `chair` or `council`.
+
+Seminar and Council need a model that calls tools, as Auto does, and work like Manual without
+one.
 
 ### Is it known?
 
@@ -309,9 +477,10 @@ the reply is given the numbered results and asked to cite them by number ──�
 - **The reply shows its sources** (`components/ai/Sources.tsx`), numbered as it cites them, each
   opening in the browser and added to the references in one click. Later turns are told what
   [1], [2]… were (`describeSources`).
-- **Agents have it as tools.** In Auto and Seminar, `search_literature` and `add_reference` do
-  the same, and an added reference is a recorded change (`kind: "bibliography"`) that Undo
-  takes back. The chair may convene a Librarian for it.
+- **Agents have it as tools.** In Auto and research sessions, `search_literature` and
+  `add_reference` do the same, and an added reference is a recorded change
+  (`kind: "bibliography"`) that Undo takes back. The Chair may recruit a Literature Researcher,
+  a Novelty Assessor or a Citation Auditor for it.
 
 zbMATH Open isn't searched yet: its API couldn't be reached while this was built, so its
 answers' shape couldn't be checked. Adding it means a third function beside `search_arxiv`
@@ -320,24 +489,26 @@ and `search_crossref`.
 ### How the collaborator looks
 
 The collaborator's surfaces live in `components/ai/`. They are plain on purpose: sentences, a
-small spinner while something runs, and the editor's blue for what the collaborator proposes.
+thinking orb while something runs, and the editor's blue for what the collaborator proposes.
 
 | Piece | Shows |
 | --- | --- |
-| `Working` | What is running now, as a sentence beside a small spinner: "Thinking…", "Checking with Lean…" |
+| `Working` | What is running now, as a sentence beside a thinking orb for that kind of work (@yogesharc/thinking-orbs): "Thinking…", "Checking with Lean…" |
 | `EffortMenu` | How hard the model thinks, chosen in the composer from the efforts the model offers, each with what it costs |
 | `Reasoning` | What the model thought. It opens while the model thinks, folds a second after the answer starts, and then says how long it thought (`thoughtSeconds`) |
 | `AgentTimeline` | An Auto reply: its text, with each tool on a rail between. Lean's errors open under Details. It ends with what changed, Undo, and how long the run took (`finishedAt`) |
 | `Sources` | What an "Is it known?" reply searched for and found, numbered as it cites them, with Add to references |
-| `SeminarView` | A Seminar reply: a row for each member, marked in its own colour (`--member-1` … in `styles.css`), with its role, objective, what it is doing now, its report, and its steps under Show work. Then the chair's summary, what changed and Undo |
+| `ResearchView` | A Seminar or Council reply: the team with each agent's face, role, specialization, objective, model, effort and state; the findings by standing; the Council's sittings; what was spent and why it stopped; then the synthesis, what changed, Undo and Continue |
+| `AgentAvatar` | A role's permanent face, a bot-avatars plush body, which moves while the agent works and settles when it is done; always with the agent's name |
+| `SeminarView` | A Seminar reply from before research sessions: a row for each member with its role, objective, report and steps, then the chair's summary |
 
 - **Patterns, not packages.** The reasoning, chain-of-thought, scroll-to-latest and suggestion
   patterns follow Vercel AI Elements and Prompt Kit, reimplemented in plain CSS (the app has no
   Tailwind). Licenses are in `THIRD_PARTY_NOTICES.md`.
 - **Agents Kit's own components aren't used.** They carry a non-commercial license, which
   doesn't fit an MIT app. Only the MIT and Apache-2.0 work it collects is used.
-- **Motion answers actions.** Menus and disclosures open with a short transition, and the
-  spinner turns only while something runs. All of it stops under `prefers-reduced-motion`.
+- **Motion answers actions.** Menus and disclosures open with a short transition, and orbs
+  and faces move only while something runs. All of it stops under `prefers-reduced-motion`.
 
 ### How the app looks
 
@@ -639,7 +810,7 @@ person as they are.
   scheme.
 - Lean files are screened before they run; the screening is a precaution, not a sandbox.
 - In Manual mode collaborator output can't change a document without a click, and accepted
-  changes can be undone. In Auto and Seminar modes it changes only the document it was asked about (other
+  changes can be undone. In Auto, Seminar and Council modes it changes only the document it was asked about (other
   documents are read-only to it), every change is recorded and undoable, and it can't give
   the statuses that mean a person or Lean checked something.
 - The model never runs code itself. The only thing Auto can run is a Lean check, which goes
@@ -686,8 +857,11 @@ as production.
 - **Pure logic is tested in isolation** with Vitest: equation numbering, proposals, prompt
   assembly, transcript parsing, figure detection, converters, the expression language, graph
   specs and geometry, and every Auto-mode tool and Undo, run against plain documents with a
-  fake Lean. Seminar's convening, its limit on members at once, and the guard against
-  overwriting another member's change are tested the same way, as are the LaTeX export (and
+  fake Lean. Research sessions are tested the same way, end to end, against a scripted
+  provider (`lib/research/scripted.ts`) that answers the Chair, each agent, the Council and the
+  Synthesizer as written: recruitment, dependencies and agents at once, every limit and how a
+  session stops and resumes, provider failures and retries, the standing rules, the Council's
+  sittings and escalation, and the benchmark's scoring. So are the LaTeX export (and
   its equation numbering against Theoremis's), ZIP writing, macros, BibTeX, citations and
   their numbering, the literature tools and their Undo, and what a shared copy leaves out.
   Most of the app's intelligence lives in `lib/` precisely so it can be tested without a
@@ -700,8 +874,7 @@ as production.
   server that replays recorded responses (`providers/test_server.rs`).
 - **The interface** is exercised by driving the built frontend in a browser with Tauri's IPC
   mocked (`@tauri-apps/api/mocks`), which covers imports, graphs and the collaborator,
-  including a scripted Auto run with Lean, graphs, Undo and Stop, and a scripted seminar
-  (members at once, one held back from overwriting another, Undo, Stop, turns on Ollama),
+  including a scripted Auto run with Lean, graphs, Undo and Stop,
   exports and print, macros and references, version history, "Is it known?", and
   co-authors (a shared file, a conflict kept both ways, a change picked up from elsewhere),
   without a model or a desktop window.
@@ -722,7 +895,11 @@ as production.
 | Give the collaborator a new tool in Auto mode | `AGENT_TOOLS` and `runTool` in `lib/agent.ts` (a document-to-document function, with a test), and its working label in `components/ai/AgentTimeline.tsx` |
 | Name or describe a new effort | `LABELS` and `NOTES` in `lib/effort.ts`, and its place in `sort_efforts` (`providers/mod.rs`) |
 | Change the app's colours, type or spacing | The tokens at the top of `styles.css`, each with its light and dark value; graphs' colours in `Graph2D.tsx` and `scene3d.ts` |
-| Change how a seminar is convened, or how many members and rounds it may take | `CHAIR` and `membership` in `lib/prompts.ts`; `CONVENE`, `MAX_MEMBERS`, `MEMBER_ROUNDS` and `concurrency` in `lib/seminar.ts` |
+| Add or change a research role | `ROLE_IDS` and `ROLES` in `lib/research/roles.ts`, its face in `MATRIX` in `lib/research/identity.ts` (the 42 shape-and-colour pairs are taken: a 43rd role needs a new shape or colour), and `registry.test.ts` |
+| Change what a research session may spend by default | `DEFAULT_RESEARCH` in `lib/research/budget.ts` and `ResearchSettings::default` in `settings.rs`, together |
+| Change when a finding is established, verified or disproved | `lib/research/findings.ts`, with `findings.test.ts` |
+| Change who sits on the Council, and when | `COMPOSITION` and `convene` in `lib/research/orchestrator.ts`; the escalation checks after each round there |
+| Add a benchmark problem or set-up | `PROBLEMS` and `ARCHITECTURES` in `lib/research/benchmark.ts`; a problem needs a settled answer and the reason for it |
 | Change the LaTeX export | `documentToLatex` in `lib/latexExport.ts` (pure, with tests); the files around it in `lib/exportDocument.ts` |
 | Change how documents print | `PrintDocument.tsx` (what prints and when it's ready), `lib/printLayout.ts` (pages and equations, with tests), the print rules in `styles.css`; run `npm run test:print` |
 | Change how a graph looks on paper | `graphPicture.ts` and `PAPER` in `Graph2D.tsx`; `picture3d.ts` and `scene3d.ts` for 3D |

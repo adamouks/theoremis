@@ -89,6 +89,18 @@ export type FindingKind =
  */
 export type FindingStatus = "conjectured" | "proposed" | "challenged" | "disproved" | "established" | "verified";
 
+export const STATUS_LABELS: Record<FindingStatus, string> = {
+  conjectured: "Conjectured",
+  proposed: "Proposed",
+  challenged: "Challenged",
+  disproved: "Disproved",
+  established: "Established informally",
+  verified: "Verified formally",
+};
+
+/** Strongest first, for listing. */
+export const STATUS_ORDER: readonly FindingStatus[] = ["verified", "established", "proposed", "conjectured", "challenged", "disproved"];
+
 /**
  * A Lean check or a computation an agent ran, kept by the runtime so assessments can cite it
  * (L1, C2) and nobody can claim one that didn't happen.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type MarginNote, type Pin } from "./components/Block";
 import { Collaborator, CollaboratorRail } from "./components/Collaborator";
 import { CommandPalette, type Command } from "./components/CommandPalette";
@@ -11,7 +11,6 @@ import { MediaContext, NotationContext, type Notation } from "./components/Markd
 import { NotationDialog } from "./components/NotationDialog";
 import { HistoryDialog } from "./components/HistoryDialog";
 import { PrintDocument, type PrintJob } from "./components/PrintDocument";
-import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { SourceViewer } from "./components/SourceViewer";
 import { Welcome, type WelcomeChoice } from "./components/Welcome";
@@ -37,6 +36,10 @@ import { useLean } from "./lib/useLean";
 import { useUpdates } from "./lib/useUpdates";
 import { useWorkspace } from "./lib/useWorkspace";
 import { setThemeChoice, toggleTheme, useTheme, useThemeChoice } from "./lib/theme";
+
+// Settings loads when first opened: it carries the research limits, the usage record and the
+// benchmark, which nothing else needs at startup.
+const SettingsDialog = lazy(() => import("./components/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 const shortcut = (keys: string) => (isMac ? `⌘${keys}` : `Ctrl ${keys}`);
@@ -910,27 +913,29 @@ export default function App() {
       {viewer !== null && doc?.origin && <SourceViewer doc={doc} page={viewer} onClose={() => setViewer(null)} />}
 
       {settingsOpen && settings && (
-        <SettingsDialog
-          settings={settings}
-          chatgpt={chatgpt}
-          updates={updates}
-          lean={lean}
-          model={hasModel ? selected : null}
-          {...(effort ? { effort } : {})}
-          models={providers.flatMap((p) => p.models)}
-          onChatgptChange={changeChatgpt}
-          onRestart={async () => {
-            await workspace.flush();
-            await relaunch();
-          }}
-          onClose={() => setSettingsOpen(false)}
-          onSaved={(next) => {
-            setSettings(next);
-            setSettingsOpen(false);
-            void refreshModels();
-          }}
-          shortcut={shortcut}
-        />
+        <Suspense fallback={null}>
+          <SettingsDialog
+            settings={settings}
+            chatgpt={chatgpt}
+            updates={updates}
+            lean={lean}
+            model={hasModel ? selected : null}
+            {...(effort ? { effort } : {})}
+            models={providers.flatMap((p) => p.models)}
+            onChatgptChange={changeChatgpt}
+            onRestart={async () => {
+              await workspace.flush();
+              await relaunch();
+            }}
+            onClose={() => setSettingsOpen(false)}
+            onSaved={(next) => {
+              setSettings(next);
+              setSettingsOpen(false);
+              void refreshModels();
+            }}
+            shortcut={shortcut}
+          />
+        </Suspense>
       )}
       {printJob && <PrintDocument key={printJob.id} job={printJob} onReady={onPrintReady} />}
       {doc && historyOpen && <HistoryDialog doc={doc} onRestore={restoreVersion} onClose={() => setHistoryOpen(false)} />}

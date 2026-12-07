@@ -15,7 +15,9 @@
 import type { LeanCheck } from "../types";
 import type { RoleId } from "./roles";
 import { ROLES } from "./roles";
-import type { CheckedEvidence, Finding, FindingAssessment, FindingKind, FindingStatus, HelpRequest } from "./types";
+import { STATUS_LABELS, type CheckedEvidence, type Finding, type FindingAssessment, type FindingKind, type FindingStatus, type HelpRequest } from "./types";
+
+export { STATUS_LABELS, STATUS_ORDER } from "./types";
 
 export interface Author {
   id: string;
@@ -38,18 +40,6 @@ export const FINDING_KINDS: readonly FindingKind[] = [
   "failed-approach",
   "question",
 ];
-
-export const STATUS_LABELS: Record<FindingStatus, string> = {
-  conjectured: "Conjectured",
-  proposed: "Proposed",
-  challenged: "Challenged",
-  disproved: "Disproved",
-  established: "Established informally",
-  verified: "Verified formally",
-};
-
-/** Strongest first, for listing. */
-export const STATUS_ORDER: readonly FindingStatus[] = ["verified", "established", "proposed", "conjectured", "challenged", "disproved"];
 
 /** Whether `role`'s support can establish `finding`: an independent review of the right kind. */
 export function canEstablish(role: RoleId, finding: Pick<Finding, "kind">): boolean {
