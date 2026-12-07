@@ -296,7 +296,9 @@ Council's five.
 - **Every role has a permanent face** (`lib/research/identity.ts`): one of seven shapes in one
   of six colours, the 42 pairs one each, the same whatever the conversation, model or order of
   recruitment. The faces are bot-avatars' plush bodies (Libraries.dev's fabric avatars);
-  pentagon, diamond and trapezoid are outlines drawn the way the library draws its own. The
+  pentagon, diamond and trapezoid are outlines drawn the way the library draws its own, and the
+  library gives them its eyes and every motion, as it does its own shapes. Each outline is
+  solid round the face, so the eyes always show (`registry.test.ts` holds this). The
   Generalist is the blue circle. A face only represents a role: a name always goes with it,
   and nothing about recruitment depends on it (`components/ai/AgentAvatar.tsx`).
 - **Older names still read.** Roles models or older seminars named differently ("Librarian",
@@ -499,7 +501,7 @@ thinking orb while something runs, and the editor's blue for what the collaborat
 | `AgentTimeline` | An Auto reply: its text, with each tool on a rail between. Lean's errors open under Details. It ends with what changed, Undo, and how long the run took (`finishedAt`) |
 | `Sources` | What an "Is it known?" reply searched for and found, numbered as it cites them, with Add to references |
 | `ResearchView` | A Seminar or Council reply: the team with each agent's face, role, specialization, objective, model, effort and state; the findings by standing; the Council's sittings; what was spent and why it stopped; then the synthesis, what changed, Undo and Continue |
-| `AgentAvatar` | A role's permanent face, a bot-avatars plush body, which moves while the agent works and settles when it is done; always with the agent's name |
+| `AgentAvatar` | A role's permanent face, a bot-avatars plush body, always with the agent's name. It hops and spins while the agent works, blinks and looks about while it waits, and holds still with its eyes open once the agent is suspended or done. Only the large lone face of an empty conversation dozes: beside a name, closed eyes are too small to see |
 | `SeminarView` | A Seminar reply from before research sessions: a row for each member with its role, objective, report and steps, then the chair's summary |
 
 - **Patterns, not packages.** The reasoning, chain-of-thought, scroll-to-latest and suggestion

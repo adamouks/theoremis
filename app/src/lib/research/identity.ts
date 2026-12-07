@@ -3,6 +3,9 @@
 // told apart by name. The faces are bot-avatars' plush bodies: circle, square, triangle and
 // hexagon are the library's own; pentagon, diamond and trapezoid are outlines drawn here the way
 // the library draws its own (rounded polygons with circular fillets) and given to it as `path`.
+// The library makes them as it makes its own: the same fabric, eyes and motions (blinking,
+// looking about, following the pointer, hopping and spinning, dozing). Each outline is solid
+// round where the face sits, so its eyes always show (registry.test.ts holds this).
 //
 // The face only represents a role. Nothing about recruitment or responsibility depends on it.
 
@@ -111,34 +114,44 @@ function regular(sides: number, radius: number, centre: Point): Point[] {
   });
 }
 
+type CustomShape = "pentagon" | "diamond" | "trapezoid";
+
 /**
- * The three outlines the library lacks. Each spans about what its own shapes do (8 to 92 or so)
- * so they read the same size beside them, and is solid round the face, which sits at (50, 50).
+ * The three shapes the library lacks, as convex polygons and the radius their corners are
+ * rounded to. Each spans about what its own shapes do (8 to 92 or so) so they read the same size
+ * beside them, and is solid round the face, which sits at (50, 50).
  */
-export const CUSTOM_OUTLINES = {
+export const CUSTOM_POLYGONS: Readonly<Record<CustomShape, { points: readonly Point[]; radius: number }>> = {
   /** Point up, its centre a little low so it looks centred. */
-  pentagon: roundedPolygon(regular(5, 46, [50, 53]), 9),
+  pentagon: { points: regular(5, 46, [50, 53]), radius: 9 },
   /** Taller than wide, so it isn't mistaken for a turned square. */
-  diamond: roundedPolygon(
-    [
+  diamond: {
+    points: [
       [50, 3],
       [90, 50],
       [50, 97],
       [10, 50],
     ],
-    10,
-  ),
-  /** Wide at the foot, like a balance or a desk. */
-  trapezoid: roundedPolygon(
-    [
-      [30, 14],
-      [70, 14],
+    radius: 10,
+  },
+  /** Wide at the foot, like a balance or a desk; wide enough at the top to hold the eyes. */
+  trapezoid: {
+    points: [
+      [27, 14],
+      [73, 14],
       [93, 84],
       [7, 84],
     ],
-    9,
-  ),
-} as const;
+    radius: 9,
+  },
+};
+
+/** The three outlines, as the SVG path data bot-avatars takes. */
+export const CUSTOM_OUTLINES: Readonly<Record<CustomShape, string>> = {
+  pentagon: roundedPolygon(CUSTOM_POLYGONS.pentagon.points, CUSTOM_POLYGONS.pentagon.radius),
+  diamond: roundedPolygon(CUSTOM_POLYGONS.diamond.points, CUSTOM_POLYGONS.diamond.radius),
+  trapezoid: roundedPolygon(CUSTOM_POLYGONS.trapezoid.points, CUSTOM_POLYGONS.trapezoid.radius),
+};
 
 /**
  * How bot-avatars draws a shape: one of its own types, or a custom outline on a type that

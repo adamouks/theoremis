@@ -3734,16 +3734,17 @@ button.gutter-status:hover {
   padding-top: 6px;
 }
 
-/* Agents not working now step back: queued and waiting a little, retired and suspended more. */
+/* Agents not working now step back: queued, waiting and suspended ones a little, retired ones
+   more. Never so far that a face's eyes stop showing. */
 .research-agent.is-queued > .agent-avatar,
-.research-agent.is-waiting > .agent-avatar {
+.research-agent.is-waiting > .agent-avatar,
+.research-agent.is-suspended > .agent-avatar {
   opacity: 0.6;
 }
 
-.research-agent.is-suspended > .agent-avatar,
 .research-agent.is-retired > .agent-avatar,
 .research-agent.is-cancelled > .agent-avatar {
-  opacity: 0.4;
+  opacity: 0.5;
 }
 
 .research-agent.is-retired .seminar-member__objective,

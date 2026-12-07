@@ -192,7 +192,9 @@ function AgentRow({ agent, live, doc, nameOf, onShowBlock }: { agent: AgentInsta
 
   return (
     <li className={`seminar-member research-agent is-${agent.state}`}>
-      <AgentAvatar role={agent.role} size={26} state={avatarState(agent, live)} still={!working} label={`${agent.name}, ${role.name}`} />
+      {/* While the session runs, every face moves as its agent's state has it, queued and waiting
+          ones looking about; once it ends, they all hold still. */}
+      <AgentAvatar role={agent.role} size={26} state={avatarState(agent, live)} still={!live} label={`${agent.name}, ${role.name}`} />
       <div className="seminar-member__main">
         <div className="seminar-member__head">
           <span className="seminar-member__role">{agent.name}</span>

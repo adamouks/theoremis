@@ -1,5 +1,6 @@
+import { botAvatarPresets } from "bot-avatars";
 import { describe, expect, it } from "vitest";
-import { CUSTOM_OUTLINES, HUE_COLORS, HUES, IDENTITIES, identityOf, roundedPolygon, SHAPE_RENDERING, SHAPES } from "./identity";
+import { CUSTOM_OUTLINES, CUSTOM_POLYGONS, HUE_COLORS, HUES, IDENTITIES, identityOf, roundedPolygon, SHAPE_RENDERING, SHAPES, type Shape } from "./identity";
 import { COUNCIL_ROLES, DOCUMENT_TOOLS, isRoleId, READ_ONLY_TOOLS, RECRUITABLE, ROLE_IDS, roleFromName, ROLES, type ToolName } from "./roles";
 import { specsFor, toolNamesFor } from "./tools";
 
@@ -125,6 +126,31 @@ describe("the permanent faces", () => {
       for (const n of numbers) expect(n).toBeLessThanOrEqual(101);
     }
     for (const shape of SHAPES) expect(SHAPE_RENDERING[shape]).toBeDefined();
+  });
+
+  it("gives every shape the library's eyes", () => {
+    for (const shape of SHAPES) expect(botAvatarPresets[SHAPE_RENDERING[shape].type].face, shape).toBe("eyes");
+  });
+
+  it("keeps each drawn shape solid round its face, so its eyes always show", () => {
+    // bot-avatars draws open eyes 25 apart and 12.6 wide, from 6 above the face's centre to 7
+    // below, at the face's scale (EYE_GAP, EYE_RX and EYE_Y in its draw.ts). The library clips
+    // the face to the body's outline, so an eye past the outline isn't drawn.
+    const eyes = { halfWidth: 12.5 + 6.3, above: 6, below: 7 };
+    const room = 3;
+    for (const [shape, { points, radius }] of Object.entries(CUSTOM_POLYGONS)) {
+      const { faceX, faceY, faceScale } = botAvatarPresets[SHAPE_RENDERING[shape as Shape].type];
+      const corners = [-1, 1].flatMap((sx) => [-eyes.above, eyes.below].map((dy) => [faceX + sx * eyes.halfWidth * faceScale, faceY + dy * faceScale] as const));
+      // The polygon goes round clockwise on screen, so its inside is to the right of every edge.
+      // A point at least `radius` inside every edge is inside the rounded outline too.
+      for (const [x, y] of corners) {
+        points.forEach(([ax, ay], i) => {
+          const [bx, by] = points[(i + 1) % points.length];
+          const inside = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / Math.hypot(bx - ax, by - ay);
+          expect(inside, `${shape}: the eyes near edge ${i + 1}`).toBeGreaterThanOrEqual(radius + room);
+        });
+      }
+    }
   });
 
   it("rounds a polygon's corners with arcs", () => {

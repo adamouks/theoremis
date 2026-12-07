@@ -11,9 +11,11 @@ import { useTheme } from "../../lib/theme";
 import { cn } from "../ui/cn";
 
 /**
- * What the agent is doing, as its face shows it. It hops while working; looks about while queued
- * or waiting on another's result; dozes while suspended; holds still once completed; and fades
- * once it failed or was retired.
+ * What the agent is doing, as its face shows it. It hops and spins while working; blinks and looks
+ * about while idle, queued or waiting on another's result; holds still, eyes open, once suspended
+ * or completed; and fades once it failed or was retired. Every shape does all of this alike. Only
+ * a face shown on its own dozes ("asleep": no model to work with yet): beside a name it is too
+ * small for closed eyes to show, and a dozing face would look as if it had none.
  */
 export type AvatarState = "idle" | "working" | "queued" | "waiting" | "suspended" | "completed" | "failed" | "retired" | "asleep";
 
@@ -45,8 +47,8 @@ export function AgentAvatar({
   const { shape, color } = identityOf(role);
   const { type, path } = SHAPE_RENDERING[shape];
   const working = state === "working";
-  const dozing = state === "suspended" || state === "asleep";
-  const holds = still || state === "completed" || state === "failed" || state === "retired";
+  const asleep = state === "asleep";
+  const holds = still || state === "suspended" || state === "completed" || state === "failed" || state === "retired";
   // Small faces keep a cleaner edge, so the shape still reads at a glance.
   const small = size < 32;
   return (
@@ -61,7 +63,7 @@ export function AgentAvatar({
         shading="fabric"
         color={color}
         size={size}
-        state={working ? "working" : dozing ? "sleeping" : "default"}
+        state={working ? "working" : asleep ? "sleeping" : "default"}
         paused={holds && !working}
         theme={theme}
         jumpEvery={working ? 8 : 0}
