@@ -30,6 +30,8 @@ import { ACCEPTED_FILES } from "./lib/sources";
 import { timeAgo } from "./lib/text";
 import { callsTools, readsImages, type ChatGptSession, type Context, type Doc, type Mode, type ModelRef, type ProviderStatus, type Settings, type Work } from "./lib/types";
 import { useCollaborator } from "./lib/useCollaborator";
+import { inference, usageRecorder } from "./lib/inference";
+import { DEFAULT_RESEARCH } from "./lib/research/budget";
 import { useImport } from "./lib/useImport";
 import { useLean } from "./lib/useLean";
 import { useUpdates } from "./lib/useUpdates";
@@ -84,7 +86,12 @@ export default function App() {
     (model: ModelRef | null) => providers.flatMap((p) => p.models).find((m) => model && m.provider === model.provider && m.id === model.model),
     [providers],
   );
-  const collab = useCollaborator(workspace, settings?.systemPrompt ?? "", (model) => readsImages(infoOf(model)));
+  const lean = useLean();
+  const research = useCallback(
+    () => ({ settings: settings?.research ?? DEFAULT_RESEARCH, models: providers.flatMap((p) => p.models), leanReady: !!lean.status?.ready }),
+    [settings, providers, lean.status],
+  );
+  const collab = useCollaborator(workspace, settings?.systemPrompt ?? "", (model) => readsImages(infoOf(model)), research);
   const importer = useImport(workspace);
   const [importing, setImporting] = useState<{ files: File[]; target: "new" | "append" } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -101,7 +108,17 @@ export default function App() {
     fileInput.current?.click();
   }, []);
   const updates = useUpdates(workspace.flush);
-  const lean = useLean();
+
+  // Usage is recorded on this computer; the daily caps count from what is already there.
+  useEffect(() => {
+    void usageRecorder.start();
+    const flush = () => void usageRecorder.flush();
+    window.addEventListener("beforeunload", flush);
+    return () => window.removeEventListener("beforeunload", flush);
+  }, []);
+  useEffect(() => {
+    inference.setDailyCaps(settings?.research?.dailyRequests ?? {});
+  }, [settings?.research?.dailyRequests]);
 
   const refreshModels = useCallback(async () => {
     setModelsLoading(true);
@@ -142,7 +159,7 @@ export default function App() {
   const selectedVision = readsImages(infoOf(selected));
   // Auto mode needs a model that calls tools; with any other, the collaborator works as in Manual.
   // How the collaborator works: as chosen, except that a model that can't call tools works as in Manual.
-  const chosen: Work = !settings?.autoMode ? "manual" : settings.seminar ? "seminar" : "auto";
+  const chosen: Work = !settings?.autoMode ? "manual" : settings.council ? "council" : settings.seminar ? "seminar" : "auto";
   const canAct = callsTools(infoOf(selected));
   const work: Work = canAct ? chosen : "manual";
   // How hard the model thinks: chosen per model, and remembered.
@@ -158,7 +175,7 @@ export default function App() {
     [selected, settings],
   );
   const setWork = useCallback((next: Work) => {
-    const update = { autoMode: next !== "manual", seminar: next === "seminar" };
+    const update = { autoMode: next !== "manual", seminar: next === "seminar", council: next === "council" };
     setSettings((s) => (s ? { ...s, ...update } : s));
     api.updateSettings(update).then(setSettings, (err) => console.error(err));
   }, []);
@@ -594,8 +611,13 @@ export default function App() {
     },
     {
       id: "seminar",
-      label: chosen === "seminar" ? "Collaborator: work alone again (Auto)" : "Collaborator: switch to Seminar (several members at once)",
+      label: chosen === "seminar" ? "Collaborator: work alone again (Auto)" : "Collaborator: switch to Seminar (a team the Chair recruits)",
       run: () => setWork(chosen === "seminar" ? "auto" : "seminar"),
+    },
+    {
+      id: "council",
+      label: chosen === "council" ? "Collaborator: leave Council mode (Seminar)" : "Collaborator: switch to Council (a team, with the Research Council deliberating)",
+      run: () => setWork(chosen === "council" ? "seminar" : "council"),
     },
     {
       id: "panel",
@@ -786,6 +808,7 @@ export default function App() {
               onSetEffort={setEffort}
               onSetWork={setWork}
               onUndoAgent={collab.undoAgent}
+              onContinueResearch={(threadId, messageId) => collab.continueResearch(doc.id, threadId, messageId)}
               onSend={(mode, text, attachments) => selected && collab.send(doc.id, selected, mode, text, context, false, attachments, work, effort)}
               onStop={collab.stop}
               onRetry={(threadId) => selected && collab.retry(threadId, selected, work, effort)}

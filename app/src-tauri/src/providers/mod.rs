@@ -100,9 +100,51 @@ pub enum StreamEvent {
     },
     /// Provider state to send back with this turn (see [`ChatMessage::opaque`]).
     Opaque { item: Value },
+    /// What the request used, as the provider reported it. Sent only when it reports it, and
+    /// never estimated here: a missing count means the provider didn't give one.
+    Usage(TokenUsage),
+    /// The plan's usage windows, as the provider reported them with this reply.
+    Limits { windows: Vec<LimitWindow> },
     /// Always the last event. Channel messages and the command's result travel separately,
     /// so this tells the frontend that no more deltas are in flight.
     Done,
+}
+
+/// Tokens a request used, by the provider's own count.
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TokenUsage {
+    /// The prompt, cached part included.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_tokens: Option<u64>,
+    /// The reply, reasoning included.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_tokens: Option<u64>,
+    /// Of the output, the tokens spent reasoning.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_tokens: Option<u64>,
+    /// Of the input, the tokens served from the provider's prompt cache.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cached_tokens: Option<u64>,
+}
+
+impl TokenUsage {
+    pub fn is_empty(&self) -> bool {
+        self.input_tokens.is_none() && self.output_tokens.is_none()
+    }
+}
+
+/// One of a plan's usage windows, e.g. the share of a five-hour allowance already used.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitWindow {
+    /// The provider's name for the window, such as `primary` or `secondary`.
+    pub name: String,
+    pub used_percent: f64,
+    /// How long the window is, when reported.
+    pub window_minutes: Option<u64>,
+    /// Seconds until it resets, when reported.
+    pub resets_in_seconds: Option<u64>,
 }
 
 /// How hard a model can be asked to think: an OpenAI reasoning effort (`none`, `minimal`, `low`,
@@ -230,5 +272,29 @@ mod tests {
         assert_eq!(json, r#"{"type":"delta","text":"hi"}"#);
         let json = serde_json::to_string(&StreamEvent::Done).unwrap();
         assert_eq!(json, r#"{"type":"done"}"#);
+        let json = serde_json::to_string(&StreamEvent::Usage(TokenUsage {
+            input_tokens: Some(120),
+            output_tokens: Some(30),
+            reasoning_tokens: None,
+            cached_tokens: Some(64),
+        }))
+        .unwrap();
+        assert_eq!(
+            json,
+            r#"{"type":"usage","inputTokens":120,"outputTokens":30,"cachedTokens":64}"#
+        );
+        let json = serde_json::to_string(&StreamEvent::Limits {
+            windows: vec![LimitWindow {
+                name: "primary".into(),
+                used_percent: 12.5,
+                window_minutes: Some(300),
+                resets_in_seconds: None,
+            }],
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            r#"{"type":"limits","windows":[{"name":"primary","usedPercent":12.5,"windowMinutes":300,"resetsInSeconds":null}]}"#
+        );
     }
 }

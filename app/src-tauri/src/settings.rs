@@ -32,11 +32,96 @@ pub struct StoredSettings {
     pub auto_mode: bool,
     /// With Auto on, the collaborator convenes a seminar of members instead of working alone.
     pub seminar: bool,
+    /// With Auto on, a Research Council deliberates over the seminar (takes precedence over
+    /// `seminar`).
+    pub council: bool,
     /// The effort chosen for each model, keyed `provider:model`, e.g. `chatgpt:gpt-5` → `high`.
     pub efforts: BTreeMap<String, String>,
+    /// How research sessions (Seminar and Council) may spend.
+    pub research: ResearchSettings,
     /// Where the workspace lives, if not in the app's data folder: a folder a sync service
     /// shares, for instance. Changed only through `set_workspace_dir`.
     pub workspace_dir: String,
+}
+
+/// What a research session (Seminar or Council) may spend, and how it may route work. Limits are
+/// per session unless they say otherwise; zero means no limit where a field says so.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ResearchSettings {
+    /// Inference requests a session may make, coordination included.
+    pub requests: u32,
+    /// Tokens a session may use (provider-reported, or estimated where not reported); 0: no limit.
+    pub tokens: u64,
+    /// Minutes a session may run.
+    pub minutes: u32,
+    /// Agents working at once. A provider's own limit may be lower (Ollama runs one at a time).
+    pub concurrent: u32,
+    /// Tool calls a session's agents may make.
+    pub tool_calls: u32,
+    /// The share of a session's requests the Chair and the Council may spend coordinating, in percent.
+    pub coordination_percent: u32,
+    /// Requests a day for each provider, across every reply in every mode; absent or 0: no limit.
+    pub daily_requests: BTreeMap<String, u32>,
+    /// Whether a Seminar may call the Council when its work needs it and the budget allows.
+    pub council_escalation: bool,
+    /// Whether light tasks (lookups, citation checks, edits) may go to a lighter model of the same
+    /// provider. Never another provider.
+    pub route_light_tasks: bool,
+}
+
+impl Default for ResearchSettings {
+    fn default() -> Self {
+        Self {
+            requests: 80,
+            tokens: 0,
+            minutes: 30,
+            concurrent: 3,
+            tool_calls: 400,
+            coordination_percent: 25,
+            daily_requests: BTreeMap::new(),
+            council_escalation: true,
+            route_light_tasks: true,
+        }
+    }
+}
+
+impl ResearchSettings {
+    fn validate(self) -> AppResult<Self> {
+        let within = |value: u64, low: u64, high: u64, what: &str| {
+            if (low..=high).contains(&value) {
+                Ok(())
+            } else {
+                Err(AppError::msg(format!(
+                    "{what} must be between {low} and {high}."
+                )))
+            }
+        };
+        within(self.requests.into(), 1, 5000, "Requests per session")?;
+        within(self.minutes.into(), 1, 1440, "Minutes per session")?;
+        within(self.concurrent.into(), 1, 16, "Agents at once")?;
+        within(self.tool_calls.into(), 1, 20000, "Tool calls per session")?;
+        within(
+            self.coordination_percent.into(),
+            5,
+            60,
+            "The coordination share",
+        )?;
+        if self.tokens > 1_000_000_000 {
+            return Err(AppError::msg(
+                "Tokens per session must be at most a billion.",
+            ));
+        }
+        for (provider, cap) in &self.daily_requests {
+            if !matches!(provider.as_str(), "ollama" | "chatgpt") {
+                return Err(AppError::msg(format!(
+                    "There is no provider called {provider}."
+                )));
+            }
+            within((*cap).into(), 0, 100_000, "Requests a day")?;
+        }
+        Ok(self)
+    }
 }
 
 /// The settings as the frontend sees them.
@@ -51,7 +136,9 @@ pub struct SettingsView {
     pub onboarded: bool,
     pub auto_mode: bool,
     pub seminar: bool,
+    pub council: bool,
     pub efforts: BTreeMap<String, String>,
+    pub research: ResearchSettings,
 }
 
 /// A partial update. `None` leaves a field untouched.
@@ -65,8 +152,11 @@ pub struct SettingsUpdate {
     pub onboarded: Option<bool>,
     pub auto_mode: Option<bool>,
     pub seminar: Option<bool>,
+    pub council: Option<bool>,
     /// Replaces every model's chosen effort.
     pub efforts: Option<BTreeMap<String, String>>,
+    /// Replaces the research limits, after checking them.
+    pub research: Option<ResearchSettings>,
 }
 
 pub struct SettingsStore {
@@ -174,8 +264,14 @@ fn apply_update(settings: &mut StoredSettings, update: SettingsUpdate) -> AppRes
     if let Some(seminar) = update.seminar {
         settings.seminar = seminar;
     }
+    if let Some(council) = update.council {
+        settings.council = council;
+    }
     if let Some(efforts) = update.efforts {
         settings.efforts = efforts;
+    }
+    if let Some(research) = update.research {
+        settings.research = research.validate()?;
     }
     Ok(())
 }
@@ -204,7 +300,9 @@ fn view_of(settings: &StoredSettings, env: &EnvVars) -> SettingsView {
         onboarded: settings.onboarded,
         auto_mode: settings.auto_mode,
         seminar: settings.seminar,
+        council: settings.council,
         efforts: settings.efforts.clone(),
+        research: settings.research.clone(),
     }
 }
 
@@ -265,6 +363,60 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn research_limits_default_and_are_checked() {
+        // Settings saved before research limits existed read as the defaults.
+        let old: StoredSettings =
+            serde_json::from_str(r#"{"autoMode":true,"seminar":true}"#).unwrap();
+        assert_eq!(old.research, ResearchSettings::default());
+        assert!(!old.council);
+
+        let mut settings = StoredSettings::default();
+        let limits = ResearchSettings {
+            requests: 120,
+            daily_requests: BTreeMap::from([("chatgpt".to_string(), 500)]),
+            ..ResearchSettings::default()
+        };
+        apply_update(
+            &mut settings,
+            SettingsUpdate {
+                research: Some(limits.clone()),
+                council: Some(true),
+                ..SettingsUpdate::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(settings.research, limits);
+        assert!(settings.council);
+
+        for bad in [
+            ResearchSettings {
+                requests: 0,
+                ..ResearchSettings::default()
+            },
+            ResearchSettings {
+                concurrent: 64,
+                ..ResearchSettings::default()
+            },
+            ResearchSettings {
+                daily_requests: BTreeMap::from([("elsewhere".to_string(), 5)]),
+                ..ResearchSettings::default()
+            },
+        ] {
+            let mut copy = settings.clone();
+            assert!(
+                apply_update(
+                    &mut copy,
+                    SettingsUpdate {
+                        research: Some(bad),
+                        ..SettingsUpdate::default()
+                    },
+                )
+                .is_err()
+            );
+        }
+    }
 
     #[test]
     fn ollama_host_normalization() {

@@ -7,8 +7,8 @@ use serde_json::json;
 
 use super::lines::{Flow, for_each_line};
 use super::{
-    ChatMessage, Effort, ModelInfo, Provider, ProviderStatus, Role, StreamEvent, ToolSpec,
-    data_url_base64, error_from_body,
+    ChatMessage, Effort, ModelInfo, Provider, ProviderStatus, Role, StreamEvent, TokenUsage,
+    ToolSpec, data_url_base64, error_from_body,
 };
 use crate::error::{AppError, AppResult};
 
@@ -309,6 +309,12 @@ struct ChatChunk {
     done: bool,
     #[serde(default)]
     error: Option<String>,
+    /// On the last chunk: the prompt tokens Ollama evaluated (a prefix it had cached may not be
+    /// counted) and the tokens it generated, thinking included.
+    #[serde(default)]
+    prompt_eval_count: Option<u64>,
+    #[serde(default)]
+    eval_count: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -366,6 +372,16 @@ fn parse_line(line: &str) -> AppResult<(Vec<StreamEvent>, bool)> {
                 name: call.function.name,
                 arguments,
             });
+        }
+    }
+    if chunk.done {
+        let usage = TokenUsage {
+            input_tokens: chunk.prompt_eval_count,
+            output_tokens: chunk.eval_count,
+            ..TokenUsage::default()
+        };
+        if !usage.is_empty() {
+            events.push(StreamEvent::Usage(usage));
         }
     }
     Ok((events, chunk.done))
@@ -490,9 +506,22 @@ mod tests {
         assert!(!done);
 
         let (events, done) = parse_line(
-            r#"{"message":{"role":"assistant","content":""},"done":true,"done_reason":"stop","eval_count":42}"#,
+            r#"{"message":{"role":"assistant","content":""},"done":true,"done_reason":"stop","prompt_eval_count":310,"eval_count":42}"#,
         )
         .unwrap();
+        assert_eq!(
+            events,
+            vec![StreamEvent::Usage(TokenUsage {
+                input_tokens: Some(310),
+                output_tokens: Some(42),
+                ..TokenUsage::default()
+            })]
+        );
+        assert!(done);
+
+        // Without counts, nothing is made up.
+        let (events, done) =
+            parse_line(r#"{"message":{"role":"assistant","content":""},"done":true}"#).unwrap();
         assert!(events.is_empty());
         assert!(done);
     }

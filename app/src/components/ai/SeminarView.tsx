@@ -7,7 +7,7 @@ import { effortLabel } from "../../lib/effort";
 import type { AgentStep, Doc, Paper, SeminarMember, SeminarRun } from "../../lib/types";
 import { ChevronDown, Retry } from "../Icons";
 import { Markdown, type CodeFooter } from "../Markdown";
-import { AgentAvatar } from "./AgentAvatar";
+import { AgentAvatar, roleOfMember } from "./AgentAvatar";
 import { elapsed, StepRow, WORKING } from "./AgentTimeline";
 import { ToolContext } from "./ToolViews";
 import { toolWork, Working } from "./Working";
@@ -151,7 +151,7 @@ function MemberCard({
   return (
     <li className={`seminar-member is-${member.status}`} style={{ ["--tint" as string]: tint }}>
       {/* Hops while it works, looks about while it waits its turn, and holds still once done. */}
-      <AgentAvatar agent={{ kind: "member", role: member.role, index }} size={26} working={working && live} still={!live || member.status !== "waiting"} />
+      <AgentAvatar role={roleOfMember(member.role)} size={26} state={live ? (working ? "working" : member.status === "waiting" ? "queued" : member.status === "failed" ? "failed" : "completed") : member.status === "failed" ? "failed" : "completed"} still={!live} />
       <div className="seminar-member__main">
         <div className="seminar-member__head">
           <span className="seminar-member__role">{member.role}</span>

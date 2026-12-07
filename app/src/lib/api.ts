@@ -1,4 +1,5 @@
 import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
+import type { Allowance, UsageLedger, UsageRow } from "./usage";
 import type {
   ChatGptSession,
   ChatMessage,
@@ -28,6 +29,8 @@ export interface StreamRequest {
   tools?: ToolSpec[];
   /** How hard to think, one of the model's `efforts`. */
   effort?: string;
+  /** Requests sharing a long prefix pass the same key, so the provider can reuse its prompt cache (ChatGPT). */
+  cacheKey?: string;
   onEvent: (event: StreamEvent) => void;
 }
 
@@ -57,7 +60,7 @@ export const api = {
    * Resolves once the reply is complete or cancelled and every streamed event has been
    * delivered; rejects with a readable message on failure.
    */
-  async streamChat({ requestId, provider, model, messages, tools, effort, onEvent }: StreamRequest) {
+  async streamChat({ requestId, provider, model, messages, tools, effort, cacheKey, onEvent }: StreamRequest) {
     let markDone = () => {};
     const done = new Promise<void>((resolve) => (markDone = resolve));
     const channel = new Channel<StreamEvent | { type: "done" }>();
@@ -70,6 +73,7 @@ export const api = {
       messages,
       tools: tools?.length ? tools : null,
       effort: effort ?? null,
+      cacheKey: cacheKey ?? null,
       onEvent: channel,
     }).then(
       (value) => ({ ok: true as const, value }),
@@ -82,6 +86,11 @@ export const api = {
     return outcome.value;
   },
   cancelChat: (requestId: string) => invoke<boolean>("chat_cancel", { requestId }),
+
+  /** The usage record on this computer: totals by day and attribution, and the plan windows last reported. */
+  loadUsage: () => invoke<UsageLedger>("load_usage"),
+  recordUsage: (rows: UsageRow[], allowance: Allowance | null) => invoke<void>("record_usage", { rows, allowance }),
+  clearUsage: () => invoke<UsageLedger>("clear_usage"),
 
   leanStatus: () => invoke<LeanStatus>("lean_status"),
   /** Installs Lean and downloads Mathlib; resolves with the new status when done. */

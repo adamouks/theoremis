@@ -1,9 +1,11 @@
 import { describePapers, describeRun, documentForAgent, type Handles } from "./agent";
-import { describeSeminar, type Member } from "./seminar";
+import { describeSeminar } from "./seminar";
 import { documentAsText } from "./doc";
 import { abbreviateDrawings } from "./drawing";
 import { effortGuidance } from "./effort";
 import { notationForPrompt } from "./notation";
+import { describeResearch } from "./research/describe";
+import { ROLES } from "./research/roles";
 import type { Attachment, ChatMessage, Doc, Literature, Mode, Paper, Thread, ThreadMessage } from "./types";
 
 export const MODE_LABELS: Record<Mode, string> = {
@@ -39,9 +41,11 @@ const MODE_INSTRUCTIONS: Record<Mode, string> = {
     "Formalize the selected statement in Lean 4 with Mathlib. Write one complete file in a single ```lean code block: start with `import Mathlib`, state it as a named `theorem`, and prove it, using `sorry` only for steps you cannot prove and saying which. Use current Mathlib names. Don't use #eval, macros, new syntax or IO; Theoremis refuses to run files that do. The person can check the file with Lean and Mathlib from the reply, and may send back Lean's errors for you to fix; until then it is unchecked. After the code, say briefly what you could not formalize.",
 };
 
-const COLLABORATOR = `You are the Collaborator in Theoremis, a workspace where a mathematician develops proofs. You assist; the mathematician decides what enters the document.
+/** Who the Generalist is: the first line of its instructions, and its role's in the registry. */
+export const IDENTITY = ROLES.generalist.instructions;
 
-- Be rigorous and concise. Write math in LaTeX: $…$ inline, $$…$$ on their own lines for display.
+/** How replies are written in Theoremis: notation, references, revisions, graphs and drawings. */
+export const HOUSE_RULES = `- Be rigorous and concise. Write math in LaTeX: $…$ inline, $$…$$ on their own lines for display.
 - Refer to the document's equations by their numbers, e.g. (2).
 - Nothing you say is checked. Never call something verified or proved unless you give the argument, and say what you did not check.
 - To rewrite the selected passage, end with a section headed "### Proposed revision" containing exactly its replacement, in the document's Markdown + LaTeX.
@@ -60,6 +64,8 @@ const COLLABORATOR = `You are the Collaborator in Theoremis, a workspace where a
   - Nothing outside a drawing loads and nothing in it runs: no scripts, event handlers, links, external images or fonts, or foreignObject. Keep it under about 4000 characters.
 - Files the mathematician attaches come with their text, and images of pages or photos when the model can see them. Read figures and handwriting carefully, and say where they are unclear.`;
 
+const COLLABORATOR = `${IDENTITY}\n\n${HOUSE_RULES}`;
+
 const MAX_DOCUMENT_CHARS = 12000;
 
 function describeAttachment(a: Attachment, shown: number): string {
@@ -72,7 +78,7 @@ function describeAttachment(a: Attachment, shown: number): string {
   return `Attached: ${a.name} (${what}${seen})${a.text ? `\n\n${a.text}` : blind}`;
 }
 
-function describeTurn(message: ThreadMessage, shown: (a: Attachment) => number): string {
+export function describeTurn(message: ThreadMessage, shown: (a: Attachment) => number): string {
   const parts: string[] = [];
   const instruction = MODE_INSTRUCTIONS[message.mode];
   if (instruction) parts.push(`[${MODE_LABELS[message.mode]}] ${instruction}`);
@@ -91,13 +97,21 @@ export function threadImages(thread: Thread): string[] {
   return names.slice(-MAX_IMAGES);
 }
 
+/** What an assistant turn did besides what it said: its tools, its seminar or research session, its sources. */
+function actionsOf(m: ThreadMessage): string {
+  if (m.agent) return describeRun(m.agent);
+  if (m.research) return describeResearch(m.research);
+  if (m.seminar) return describeSeminar(m.seminar);
+  return m.literature?.papers.length ? describeSources(m.literature.papers) : "";
+}
+
 /** The conversation so far, as the model sees it. */
-function history(thread: Thread, images: Map<string, string>): ChatMessage[] {
+export function history(thread: Thread, images: Map<string, string>): ChatMessage[] {
   return thread.messages
-    .filter((m) => (m.role === "user" ? !m.error : m.content.trim() || (m.agent && describeRun(m.agent)) || (m.seminar && describeSeminar(m.seminar))))
+    .filter((m) => (m.role === "user" ? !m.error : m.content.trim() || actionsOf(m)))
     .map((m) => {
       if (m.role !== "user") {
-        const actions = m.agent ? describeRun(m.agent) : m.seminar ? describeSeminar(m.seminar) : m.literature?.papers.length ? describeSources(m.literature.papers) : "";
+        const actions = actionsOf(m);
         return { role: m.role, content: [m.content.trim(), actions].filter(Boolean).join("\n\n") };
       }
       const sent = (m.attachments ?? []).flatMap((a) => a.images).filter((name) => images.has(name));
@@ -154,14 +168,14 @@ export function instructionsFor(userPrompt: string, effort: string | undefined):
 }
 
 /** Where the model can read a drawing that the document it was given cuts short. */
-const WHOLE = {
+export const WHOLE = {
   selected: "selecting it shows it whole",
   tools: "read_document shows it whole",
   omitted: "omitted here",
 };
 
 /** The document for a prompt: long drawings cut short (`whole` says where to read them), and the whole capped. */
-function capped(document: string, whole: string): string {
+export function capped(document: string, whole: string): string {
   const brief = abbreviateDrawings(document, whole);
   return brief.length > MAX_DOCUMENT_CHARS ? `${brief.slice(0, MAX_DOCUMENT_CHARS)}\n\n[… the rest of the document is omitted]` : brief;
 }
@@ -198,62 +212,20 @@ export function buildAgentMessages(doc: Doc, thread: Thread, userPrompt: string,
   return [{ role: "system", content: system }, ...history(thread, images)];
 }
 
-const CHAIR = `You are in Seminar mode, chairing a small seminar on the mathematician's request. Decide who should work on it, all at the same time: one to four members, each with a single objective that the others don't share. Choose roles that fit the request, for instance:
-- Prover: writes or repairs a proof.
-- Skeptic: looks for gaps, counterexamples and unstated assumptions, and tests claims numerically.
-- Formalizer: states results in Lean and checks them.
-- Illustrator: draws the graphs and drawings that make a statement visible.
-- Editor: makes the exposition clear without changing the mathematics.
-- Librarian: searches the literature for what is already known, and adds the references it cites.
-A small request needs one or two members; don't convene more than the work needs. Write each objective in the member's own voice, and give each the blocks it concerns. Call convene once and don't do the work yourself.`;
-
-/** The chair's request: decide who works on what. */
-export function buildConveneMessages(doc: Doc, thread: Thread, userPrompt: string, handles: Handles, images: Map<string, string> = new Map()): ChatMessage[] {
-  const system = [COLLABORATOR, CHAIR, userPrompt.trim(), `The document:\n\n${capped(documentForAgent(doc, handles), WHOLE.omitted)}${notationForPrompt(doc)}`].filter(Boolean).join("\n\n");
-  return [{ role: "system", content: system }, ...history(thread, images)];
-}
-
-function membership(member: Member, all: Member[], handles: Handles): string {
-  const others = all.filter((m) => m !== member);
-  const mine = member.blocks.map((id) => handles.of(id));
-  return [
-    `You are the ${member.role} in a seminar of ${all.length} working on the mathematician's request at the same time. Your objective: ${member.objective}`,
-    others.length ? `The others:\n${others.map((m) => `- ${m.role}: ${m.objective}`).join("\n")}` : "",
-    `- Work only toward your objective, and don't redo another member's work.${mine.length ? ` Your blocks: ${mine.join(", ")}. Change others only if your objective needs it.` : ""}
-- The others change the document while you work. If a tool says a block changed since you read it, call read_document before deciding what to do.
-- When you're done, reply without calling a tool: a short report to the chair of what you did, what you found and what is still open, in at most five sentences.`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-}
-
-/** A member's request: the Auto rules, its objective, and who else is working. */
-export function buildMemberMessages(
-  doc: Doc,
-  thread: Thread,
-  userPrompt: string,
-  handles: Handles,
-  images: Map<string, string>,
-  member: Member,
-  all: Member[],
-): ChatMessage[] {
-  const system = [COLLABORATOR, AUTO, membership(member, all, handles), userPrompt.trim(), `The document, as you begin:\n\n${capped(documentForAgent(doc, handles), WHOLE.tools)}${notationForPrompt(doc)}`]
-    .filter(Boolean)
-    .join("\n\n");
-  return [{ role: "system", content: system }, ...history(thread, images)];
-}
-
-const SUMMARY = `You chaired a seminar on the mathematician's request. The members worked on the document at the same time, and their reports follow. Write the reply to the mathematician: what changed (by label), what Lean verified, where members found problems or disagreed, and what is still open. Be brief, and don't repeat the reports word for word.`;
-
-/** The chair's last request: sum up from the members' reports and the document as it now is. */
-export function buildSummaryMessages(
-  doc: Doc,
-  thread: Thread,
-  userPrompt: string,
-  handles: Handles,
-  reports: { role: string; objective: string; report: string }[],
-): ChatMessage[] {
-  const system = [COLLABORATOR, SUMMARY, userPrompt.trim(), `The document now:\n\n${capped(documentForAgent(doc, handles), WHOLE.omitted)}${notationForPrompt(doc)}`].filter(Boolean).join("\n\n");
-  const told = reports.map((r) => `${r.role} (${r.objective}):\n${r.report || "(no report)"}`).join("\n\n");
-  return [{ role: "system", content: system }, ...history(thread, new Map()), { role: "user", content: `[The members' reports]\n\n${told}` }];
+/**
+ * The latest request in `thread` as one text, for research agents, who work from the request
+ * rather than the whole conversation, and the images that go with it. The mathematician's
+ * standing instructions come last, as everywhere.
+ */
+export function latestRequest(thread: Thread, images: Map<string, string>, userPrompt: string): { text: string; images: string[] } {
+  const asked = [...thread.messages].reverse().find((m) => m.role === "user" && !m.error);
+  if (!asked) return { text: userPrompt.trim(), images: [] };
+  const sent = (asked.attachments ?? []).flatMap((a) => a.images).filter((name) => images.has(name));
+  const shown = (a: Attachment) => {
+    let n = 0;
+    while (n < a.images.length && images.has(a.images[n])) n++;
+    return n;
+  };
+  const standing = userPrompt.trim() ? `\n\nThe mathematician's standing instructions:\n${userPrompt.trim()}` : "";
+  return { text: `${describeTurn(asked, shown)}${standing}`, images: sent.map((name) => images.get(name)!) };
 }

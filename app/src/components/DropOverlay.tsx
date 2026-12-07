@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type ReactNode } from "react";
-import { AgentAvatar, COLLABORATOR_AGENT } from "./ai/AgentAvatar";
+import { AgentAvatar } from "./ai/AgentAvatar";
 import { FileText, ImportFile, Picture } from "./Icons";
 
 export type DropTarget = "new" | "append" | "ask" | "insert";
@@ -65,7 +65,7 @@ export function DropOverlay({ documentTitle, canAsk, canInsert, onDrop, onCancel
         {documentTitle !== null &&
           zone("append", <FileText size={18} />, `Add to “${documentTitle || "Untitled"}”`, "Transcribed onto the end of this document.")}
         {canAsk &&
-          zone("ask", <AgentAvatar agent={COLLABORATOR_AGENT} size={30} working={over === "ask"} />, "Ask the collaborator about it", "Attached to your next question.")}
+          zone("ask", <AgentAvatar role="generalist" size={30} state={over === "ask" ? "working" : "idle"} />, "Ask the collaborator about it", "Attached to your next question.")}
       </div>
     </div>
   );

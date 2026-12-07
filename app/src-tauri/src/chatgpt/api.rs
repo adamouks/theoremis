@@ -9,7 +9,8 @@ use super::service_error;
 use crate::error::{AppError, AppResult};
 use crate::providers::lines::{Flow, for_each_line};
 use crate::providers::{
-    ChatMessage, Effort, ModelInfo, Provider, Role, StreamEvent, ToolSpec, sort_efforts,
+    ChatMessage, Effort, LimitWindow, ModelInfo, Provider, Role, StreamEvent, TokenUsage, ToolSpec,
+    sort_efforts,
 };
 
 const LIST_TIMEOUT: Duration = Duration::from_secs(15);
@@ -133,8 +134,14 @@ pub async fn list_models(
 /// Reasoning comes encrypted for that, so the model keeps its train of thought between calls
 /// although nothing is stored.
 ///
-/// A model that refuses one of these (encrypted reasoning, summaries, the effort) is asked
-/// again without it.
+/// With a `cache_key`, requests that share a long prefix (one agent's rounds, a seminar's
+/// members) are routed to the same prompt cache; the tokens served from it are reported.
+///
+/// A model that refuses one of these (encrypted reasoning, summaries, the effort, the cache
+/// key) is asked again without it.
+///
+/// The reply's token usage and the plan's usage windows are sent as [`StreamEvent::Usage`] and
+/// [`StreamEvent::Limits`] when ChatGPT reports them.
 #[allow(clippy::too_many_arguments)]
 pub async fn stream_chat(
     http: &reqwest::Client,
@@ -142,6 +149,7 @@ pub async fn stream_chat(
     access_token: &str,
     model: &str,
     effort: Option<&str>,
+    cache_key: Option<&str>,
     messages: &[ChatMessage],
     tools: &[ToolSpec],
     mut emit: impl FnMut(StreamEvent),
@@ -150,6 +158,7 @@ pub async fn stream_chat(
         keep_items: !tools.is_empty(),
         effort,
         summary: effort.is_some(),
+        cache_key,
     };
     let response = loop {
         let body = request_body(model, messages, tools, options);
@@ -183,6 +192,10 @@ pub async fn stream_chat(
             "ChatGPT didn't return a reply stream. Try again.",
         ));
     }
+    let windows = limit_windows(response.headers());
+    if !windows.is_empty() {
+        emit(StreamEvent::Limits { windows });
+    }
 
     let mut completed = false;
     for_each_line(response, |line| match parse_line(line)? {
@@ -208,7 +221,10 @@ pub async fn stream_chat(
             }
             Ok(Flow::Continue)
         }
-        Event::Completed => {
+        Event::Completed(usage) => {
+            if let Some(usage) = usage {
+                emit(StreamEvent::Usage(usage));
+            }
             completed = true;
             Ok(Flow::Stop)
         }
@@ -238,6 +254,8 @@ struct Options<'a> {
     effort: Option<&'a str>,
     /// Ask for summaries of the reasoning.
     summary: bool,
+    /// Route the request to the prompt cache of others with this key.
+    cache_key: Option<&'a str>,
 }
 
 impl Options<'_> {
@@ -251,6 +269,12 @@ impl Options<'_> {
         }
         let param = refused_param(body);
         let names = |name: &str| param.as_deref() == Some(name) || body.contains(name);
+        if self.cache_key.is_some() && names("prompt_cache_key") {
+            return Some(Self {
+                cache_key: None,
+                ..self
+            });
+        }
         if self.summary && names("reasoning.summary") {
             return Some(Self {
                 summary: false,
@@ -364,6 +388,9 @@ fn request_body(
         }
     }
     let mut body = json!({ "model": model, "input": input, "store": false, "stream": true });
+    if let Some(key) = options.cache_key {
+        body["prompt_cache_key"] = json!(key);
+    }
     if !instructions.is_empty() {
         body["instructions"] = Value::String(instructions.join("\n\n"));
     }
@@ -400,8 +427,60 @@ enum Event {
     Reasoning(String),
     /// A finished output item: reasoning, a message or a tool call.
     Item(Value),
-    Completed,
+    /// The reply is complete, with the usage ChatGPT reported for it, if it did.
+    Completed(Option<TokenUsage>),
     Ignore,
+}
+
+/// The usage in a `response.completed` event's response, when there is one.
+fn reported_usage(response: Option<&Value>) -> Option<TokenUsage> {
+    let usage = response?.get("usage")?;
+    let count = |pointer: &str| usage.pointer(pointer).and_then(Value::as_u64);
+    let reported = TokenUsage {
+        input_tokens: count("/input_tokens"),
+        output_tokens: count("/output_tokens"),
+        reasoning_tokens: count("/output_tokens_details/reasoning_tokens"),
+        cached_tokens: count("/input_tokens_details/cached_tokens"),
+    };
+    (!reported.is_empty()).then_some(reported)
+}
+
+/// The plan's usage windows from a reply's headers (`x-codex-primary-used-percent` and so on),
+/// as ChatGPT reports them. Nothing is inferred: a window without its used share is left out.
+fn limit_windows(headers: &reqwest::header::HeaderMap) -> Vec<LimitWindow> {
+    let read = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    ["primary", "secondary"]
+        .into_iter()
+        .filter_map(|name| {
+            let used_percent = read(&format!("x-codex-{name}-used-percent"))?
+                .parse::<f64>()
+                .ok()
+                .filter(|p| p.is_finite())?;
+            let window_minutes =
+                read(&format!("x-codex-{name}-window-minutes")).and_then(|v| v.parse::<u64>().ok());
+            let after = read(&format!("x-codex-{name}-reset-after-seconds"))
+                .and_then(|v| v.parse::<u64>().ok());
+            let at = read(&format!("x-codex-{name}-reset-at"))
+                .and_then(|v| v.parse::<u64>().ok())
+                .map(|at| at.saturating_sub(now));
+            Some(LimitWindow {
+                name: name.to_string(),
+                used_percent,
+                window_minutes,
+                resets_in_seconds: after.or(at),
+            })
+        })
+        .collect()
 }
 
 fn parse_line(line: &str) -> AppResult<Event> {
@@ -433,7 +512,7 @@ fn parse_line(line: &str) -> AppResult<Event> {
             .filter(|item| item.is_object())
             .cloned()
             .map_or(Event::Ignore, Event::Item),
-        Some("response.completed") => Event::Completed,
+        Some("response.completed") => Event::Completed(reported_usage(event.get("response"))),
         Some("response.failed") => {
             let detail = event.get("response").cloned().unwrap_or(Value::Null);
             return Err(service_error(&detail, None));
@@ -505,6 +584,7 @@ mod tests {
             &url,
             "tok",
             "gpt-test",
+            None,
             None,
             &messages(),
             &[],
@@ -578,6 +658,7 @@ mod tests {
             &url,
             "tok",
             "m",
+            None,
             None,
             &messages(),
             &tools(),
@@ -656,6 +737,7 @@ mod tests {
                 keep_items: true,
                 effort: None,
                 summary: false,
+                cache_key: None,
             },
         );
         let input = kept["input"].as_array().unwrap();
@@ -675,6 +757,7 @@ mod tests {
                 keep_items: false,
                 effort: None,
                 summary: false,
+                cache_key: None,
             },
         );
         let input = fresh["input"].as_array().unwrap();
@@ -717,6 +800,7 @@ mod tests {
             "tok",
             "m",
             None,
+            None,
             &messages(),
             &tools(),
             |e| events.push(e),
@@ -743,9 +827,17 @@ mod tests {
         )
         .await;
         let mut events = Vec::new();
-        let err = stream_chat(&client(), &url, "tok", "m", None, &messages(), &[], |e| {
-            events.push(e)
-        })
+        let err = stream_chat(
+            &client(),
+            &url,
+            "tok",
+            "m",
+            None,
+            None,
+            &messages(),
+            &[],
+            |e| events.push(e),
+        )
         .await
         .unwrap_err();
         assert_eq!(events.len(), 1);
@@ -760,9 +852,19 @@ mod tests {
             vec![r#"{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"limit"}}"#],
         )
         .await;
-        let err = stream_chat(&client(), &url, "tok", "m", None, &messages(), &[], |_| {})
-            .await
-            .unwrap_err();
+        let err = stream_chat(
+            &client(),
+            &url,
+            "tok",
+            "m",
+            None,
+            None,
+            &messages(),
+            &[],
+            |_| {},
+        )
+        .await
+        .unwrap_err();
         assert!(err.to_string().contains("usage limit"), "{err}");
     }
 
@@ -783,6 +885,89 @@ mod tests {
             Event::Ignore
         );
         assert_eq!(parse_line(": ping").unwrap(), Event::Ignore);
+    }
+
+    #[test]
+    fn reads_the_usage_chatgpt_reports() {
+        assert_eq!(
+            parse_line(
+                r#"data: {"type":"response.completed","response":{"usage":{"input_tokens":1200,"input_tokens_details":{"cached_tokens":1024},"output_tokens":300,"output_tokens_details":{"reasoning_tokens":220},"total_tokens":1500}}}"#,
+            )
+            .unwrap(),
+            Event::Completed(Some(TokenUsage {
+                input_tokens: Some(1200),
+                output_tokens: Some(300),
+                reasoning_tokens: Some(220),
+                cached_tokens: Some(1024),
+            }))
+        );
+        // No usage reported: none made up.
+        assert_eq!(
+            parse_line(r#"data: {"type":"response.completed","response":{}}"#).unwrap(),
+            Event::Completed(None)
+        );
+    }
+
+    #[test]
+    fn reads_the_plan_windows_from_headers() {
+        use reqwest::header::{HeaderMap, HeaderValue};
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-codex-primary-used-percent",
+            HeaderValue::from_static("23.5"),
+        );
+        headers.insert(
+            "x-codex-primary-window-minutes",
+            HeaderValue::from_static("300"),
+        );
+        headers.insert(
+            "x-codex-primary-reset-after-seconds",
+            HeaderValue::from_static("4200"),
+        );
+        headers.insert(
+            "x-codex-secondary-window-minutes",
+            HeaderValue::from_static("10080"),
+        );
+        let windows = limit_windows(&headers);
+        assert_eq!(
+            windows,
+            vec![LimitWindow {
+                name: "primary".into(),
+                used_percent: 23.5,
+                window_minutes: Some(300),
+                resets_in_seconds: Some(4200),
+            }]
+        );
+        // Without a used share, a window isn't reported at all.
+        assert!(limit_windows(&HeaderMap::new()).is_empty());
+    }
+
+    #[test]
+    fn asks_for_the_prompt_cache_by_key() {
+        let body = request_body(
+            "m",
+            &messages(),
+            &[],
+            Options {
+                keep_items: false,
+                effort: None,
+                summary: false,
+                cache_key: Some("research-7"),
+            },
+        );
+        assert_eq!(body["prompt_cache_key"], "research-7");
+        let body = request_body(
+            "m",
+            &messages(),
+            &[],
+            Options {
+                keep_items: false,
+                effort: None,
+                summary: false,
+                cache_key: None,
+            },
+        );
+        assert!(body.get("prompt_cache_key").is_none());
     }
 
     #[tokio::test]
@@ -833,6 +1018,7 @@ mod tests {
             keep_items: false,
             effort,
             summary,
+            cache_key: None,
         };
         let body = request_body("m", &messages(), &[], options(Some("high"), true));
         assert_eq!(
@@ -854,6 +1040,7 @@ mod tests {
             keep_items: true,
             effort: Some("xhigh"),
             summary: true,
+            cache_key: Some("seminar-1"),
         };
         let refusal =
             |param: &str| format!(r#"{{"error":{{"message":"Unsupported.","param":"{param}"}}}}"#);
@@ -876,6 +1063,13 @@ mod tests {
             Some(Options {
                 effort: None,
                 summary: false,
+                ..all
+            })
+        );
+        assert_eq!(
+            all.without_refused(&refusal("prompt_cache_key")),
+            Some(Options {
+                cache_key: None,
                 ..all
             })
         );
@@ -913,6 +1107,7 @@ mod tests {
             "tok",
             "m",
             Some("xhigh"),
+            None,
             &messages(),
             &[],
             |e| events.push(e),

@@ -1,42 +1,18 @@
 import { useCallback, useRef, useState } from "react";
 import { api, errorMessage } from "./api";
 import { splitProposals } from "./doc";
-import { AGENT_TOOLS, Handles, MAX_ROUNDS, undoRun, type AgentEnv } from "./agent";
-import { agentLoop, type Mind } from "./agentLoop";
+import { AGENT_TOOLS, Handles, MAX_ROUNDS, runTool, undoRun, type AgentEnv } from "./agent";
+import { agentLoop, type LoopEnd, type Mind } from "./agentLoop";
 import { roundsFor } from "./effort";
-import { CONVENE, LONE_MEMBER, MEMBER_ROUNDS, concurrency, pool, readConvene, type Member } from "./seminar";
+import { inference } from "./inference";
 import { loadAttachmentImages } from "./attachments";
-import {
-  buildAgentMessages,
-  buildConveneMessages,
-  buildMemberMessages,
-  buildMessages,
-  buildQueryMessages,
-  buildSummaryMessages,
-  DEFAULT_REQUESTS,
-  instructionsFor,
-  readQueries,
-  threadImages,
-} from "./prompts";
+import { buildAgentMessages, buildMessages, buildQueryMessages, DEFAULT_REQUESTS, history, instructionsFor, latestRequest, readQueries, threadImages } from "./prompts";
+import { limitsFrom, type ResearchSettings } from "./research/budget";
+import { interrupted, newSession, runResearch } from "./research/orchestrator";
+import { READ_ONLY_TOOLS } from "./research/roles";
+import { LIVE_STAGES, type AgentInstance, type ResearchSession } from "./research/types";
 import { deriveTitle, newId } from "./text";
-import type {
-  AgentRun,
-  Attachment,
-  Block,
-  ChatMessage,
-  Context,
-  Doc,
-  Literature,
-  Mode,
-  ModelRef,
-  SeminarRun,
-  StoredLeanCheck,
-  StreamEvent,
-  Thread,
-  ThreadMessage,
-  ToolSpec,
-  Work,
-} from "./types";
+import type { AgentRun, Attachment, Block, ChatMessage, Context, Doc, Literature, Mode, ModelInfo, ModelRef, StoredLeanCheck, Thread, ThreadMessage, Work } from "./types";
 import type { WorkspaceApi } from "./useWorkspace";
 
 function patchThread(doc: Doc, threadId: string, fn: (thread: Thread) => Thread): Doc {
@@ -93,16 +69,55 @@ interface Streaming {
   messageId: string;
 }
 
+/** What a research session runs with, read when it starts. */
+export interface ResearchEnvironment {
+  settings: ResearchSettings;
+  models: ModelInfo[];
+  leanReady: boolean;
+}
+
+/** How an Auto reply's loop ending reads on the reply. */
+function runStatus(end: LoopEnd): AgentRun["status"] {
+  return end === "done" ? "done" : end === "stopped" ? "stopped" : end === "refused" || end === "provider" ? "failed" : "limit";
+}
+
+/** A copy of a session to write: the orchestrator keeps changing the original in place. */
+function snapshot(session: ResearchSession): ResearchSession {
+  return {
+    ...session,
+    agents: session.agents.map((a) => ({ ...a, steps: a.steps.map((step) => ({ ...step })), dependsOn: [...a.dependsOn], blocks: [...a.blocks] })),
+    findings: session.findings.map((f) => ({ ...f, assessments: [...f.assessments], corroborations: [...f.corroborations], history: [...f.history] })),
+    evidence: [...session.evidence],
+    help: session.help.map((h) => ({ ...h })),
+    council: session.council.map((c) => ({ ...c, positions: [...c.positions], members: [...c.members] })),
+    events: [...session.events],
+    direction: [...session.direction],
+    calls: [...session.calls],
+    changes: [...session.changes],
+  };
+}
+
+/** A session read back from the document, to run again: its own copy, and interrupted if the app closed under it. */
+function revive(session: ResearchSession): ResearchSession {
+  const copy = structuredClone(session);
+  return LIVE_STAGES.has(copy.stage) ? interrupted(copy) : copy;
+}
+
+/** How often a running session is written while text streams. */
+const RESEARCH_FRAME_MS = 120;
+
 /**
  * The collaborator side of a document: asking in a mode, streaming replies into the
  * document's threads, and turning replies into revisions or suggestions.
  */
-export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, canSee: (model: ModelRef) => boolean) {
+export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, canSee: (model: ModelRef) => boolean, research: () => ResearchEnvironment) {
   const { updateDoc, mutateDocument, transactDocument, currentDocId, flush: flushWorkspace } = workspace;
   const [streaming, setStreaming] = useState<Streaming | null>(null);
   const busy = useRef(false);
   const sees = useRef(canSee);
   sees.current = canSee;
+  const researching = useRef(research);
+  researching.current = research;
   const summaries = useRef(workspace.summaries);
   summaries.current = workspace.summaries;
   /** The Auto reply asked to stop; it finishes the tool it is running, then stops. */
@@ -166,14 +181,16 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
         if (!frame && currentDocId() === doc.id) frame = requestAnimationFrame(() => publish());
       };
 
+      const env = environment(doc, thread, replyId);
       try {
-        const { end } = await agentLoop({
+        const { end, reason } = await agentLoop({
           model,
           effort,
           history,
           tools: AGENT_TOOLS,
-          env: environment(doc, thread, replyId),
-          handles,
+          run: (call) => runTool(env, handles, call),
+          readOnly: READ_ONLY_TOOLS,
+          attribution: { role: "generalist", mode: "auto", project: doc.projectId, document: doc.id, session: replyId },
           steps: run.steps,
           record: (changes) => run.changes.push(...changes) - changes.length,
           leanChecks,
@@ -184,9 +201,9 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
           onStream: soon,
           onStep: () => publish(),
         });
-        run.status = end;
+        run.status = runStatus(end);
         run.finishedAt = Date.now();
-        publish();
+        publish(reason?.detail);
       } catch (err) {
         run.status = "failed";
         run.finishedAt = Date.now();
@@ -197,132 +214,71 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
   );
 
   /**
-   * Seminar mode: the chair convenes members with one objective each, they work on the document
-   * at the same time, and the chair sums up. Members only overwrite blocks as they last saw them.
+   * Seminar and Council modes: a research session. The Chair recruits a team as large as the
+   * request needs and the budget allows; the team works on the document at the same time, each
+   * agent only overwriting blocks as it last saw them; the Synthesizer writes the reply. The
+   * session is written into the reply as it runs, so it can be resumed after any stop.
    */
-  const runSeminar = useCallback(
-    async (doc: Doc, thread: Thread, model: ModelRef, effort: string | undefined, replyId: string, images: Map<string, string>) => {
+  const runSession = useCallback(
+    async (doc: Doc, thread: Thread, replyId: string, session: ResearchSession, images: Map<string, string>) => {
+      const { settings, models, leanReady } = researching.current();
       const handles = new Handles(doc.blocks);
-      const seminar: SeminarRun = { status: "convening", members: [], changes: [] };
-      const leanChecks: StoredLeanCheck[] = [];
-      let summary = "";
-      let frame = 0;
-      const publish = (error?: string) => {
-        if (frame) cancelAnimationFrame(frame);
-        frame = 0;
+      const leanChecks: StoredLeanCheck[] = [...(findMessage(doc, thread.id, replyId)?.leanChecks ?? [])];
+      let content = findMessage(doc, thread.id, replyId)?.content ?? "";
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const publish = () => {
+        if (timer) clearTimeout(timer);
+        timer = undefined;
         mutateDocument(doc.id, (d) =>
           patchMessage(d, thread.id, replyId, {
-            content: summary.trim(),
-            seminar: {
-              ...seminar,
-              members: seminar.members.map((m) => ({ ...m, steps: m.steps.map((step) => ({ ...step })) })),
-              changes: [...seminar.changes],
-            },
+            content: content.trim(),
+            research: snapshot(session),
             ...(leanChecks.length ? { leanChecks: [...leanChecks] } : {}),
-            ...(error ? { error } : {}),
           }),
         );
       };
       const soon = () => {
-        if (!frame && currentDocId() === doc.id) frame = requestAnimationFrame(() => publish());
+        if (!timer) timer = setTimeout(publish, currentDocId() === doc.id ? RESEARCH_FRAME_MS : 1000);
       };
-      const stopped = () => stopping.current === replyId;
-      const latest = () => transactDocument(doc.id, (d) => ({ doc: d, result: d }), "meta");
-      /** One request without tools, streamed into `onText`. */
-      const ask = async (messages: ChatMessage[], tools: ToolSpec[], onEvent: (event: StreamEvent) => void) => {
-        const requestId = newId();
-        track(replyId, requestId, true);
-        try {
-          return await api.streamChat({ requestId, provider: model.provider, model: model.model, messages, tools, effort, onEvent });
-        } finally {
-          track(replyId, requestId, false);
-        }
+      const seenBy = new Map<string, Map<string, string>>();
+      const envOf = (agent: AgentInstance): AgentEnv => {
+        let seen = seenBy.get(agent.id);
+        if (!seen) seenBy.set(agent.id, (seen = new Map()));
+        return environment(doc, thread, replyId, seen);
       };
-
+      const asked = latestRequest(thread, images, systemPrompt);
       try {
-        // The chair decides who works on what.
-        let plan: Member[] | null = null;
-        const instructions = instructionsFor(systemPrompt, effort);
-        const convened = await ask(buildConveneMessages(doc, thread, instructions, handles, images), [CONVENE], (event) => {
-          if (event.type === "toolCall" && event.name === CONVENE.name) plan ??= readConvene(event.arguments, handles);
-        });
-        if (convened.cancelled || stopped()) {
-          seminar.status = "stopped";
-          seminar.finishedAt = Date.now();
-          return publish();
-        }
-        const members = plan ?? [LONE_MEMBER];
-        seminar.members = members.map((m) => ({ id: newId(), role: m.role, objective: m.objective, blocks: m.blocks, status: "waiting", steps: [], changed: 0 }));
-        seminar.status = "working";
-        publish();
-
-        // The members work at the same time, each on the document as it is when it starts.
-        await pool(seminar.members, concurrency(model), async (member) => {
-          if (stopped()) {
-            member.status = "stopped";
-            return publish();
-          }
-          const brief = members[seminar.members.indexOf(member)];
-          member.status = "working";
-          member.startedAt = Date.now();
-          publish();
-          try {
-            const now = await latest();
-            const seen = new Map(now.blocks.map((b) => [b.id, b.source]));
-            const { end, said } = await agentLoop({
-              model,
-              effort,
-              history: buildMemberMessages(now, thread, instructions, handles, images, brief, members),
-              tools: AGENT_TOOLS,
-              env: environment(doc, thread, replyId, seen),
-              handles,
-              steps: member.steps,
-              // Into the seminar's one list, so Undo takes them back in the order they happened.
-              record: (changes) => {
-                member.changed += changes.length;
-                return seminar.changes.push(...changes) - changes.length;
-              },
-              leanChecks,
-              mind: { reasoning: "", thought: 0 },
-              maxRounds: roundsFor(MEMBER_ROUNDS, effort),
-              stopped,
-              onRequest: (requestId, active) => track(replyId, requestId, active),
-              onStream: soon,
-              onStep: () => publish(),
-            });
-            member.report = said.trim() || undefined;
-            member.status = end === "stopped" ? "stopped" : "done";
-          } catch (err) {
-            member.status = "failed";
-            member.error = errorMessage(err);
-          }
-          member.finishedAt = Date.now();
-          publish();
-        });
-        if (stopped()) {
-          seminar.status = "stopped";
-          seminar.finishedAt = Date.now();
-          return publish();
-        }
-
-        // The chair sums up from the reports and the document as it now is.
-        seminar.status = "summing";
-        publish();
-        const reports = seminar.members.map((m) => ({ role: m.role, objective: m.objective, report: m.report ?? (m.error ? `Failed: ${m.error}` : "") }));
-        const summed = await ask(buildSummaryMessages(await latest(), thread, instructions, handles, reports), [], (event) => {
-          if (event.type === "delta") {
-            summary += event.text;
+        await runResearch({
+          session,
+          doc: () => transactDocument(doc.id, (d) => ({ doc: d, result: d }), "meta"),
+          handles,
+          environment: envOf,
+          transact: (fn) => transactDocument(doc.id, fn, "content"),
+          conversation: history(thread, images),
+          request: asked.text,
+          images: asked.images,
+          facilities: { lean: leanReady, literature: true },
+          models,
+          settings,
+          attribution: { project: doc.projectId, document: doc.id },
+          record: (changes) => session.changes.push(...changes) - changes.length,
+          leanChecks,
+          stopped: () => stopping.current === replyId,
+          onRequest: (requestId, active) => track(replyId, requestId, active),
+          cancelActive: () => {
+            for (const id of inFlight.current.get(replyId) ?? []) void api.cancelChat(id);
+          },
+          onChange: soon,
+          onReply: (text) => {
+            content = text;
             soon();
-          }
+          },
         });
-        seminar.status = summed.cancelled ? "stopped" : "done";
-        seminar.finishedAt = Date.now();
-        publish();
       } catch (err) {
-        seminar.status = "failed";
-        seminar.finishedAt = Date.now();
-        publish(errorMessage(err));
+        session.stage = "failed";
+        session.stop = { kind: "error", detail: errorMessage(err) };
       }
+      publish();
     },
     [systemPrompt, mutateDocument, currentDocId, transactDocument, environment, track],
   );
@@ -337,9 +293,12 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
         model,
         ...(effort ? { effort } : {}),
         ...(work === "auto" ? { agent: { status: "running", steps: [], changes: [] } } : {}),
-        ...(work === "seminar" ? { seminar: { status: "convening", members: [], changes: [] } } : {}),
         createdAt: Date.now(),
       };
+      if (work === "seminar" || work === "council") {
+        const { settings, leanReady } = researching.current();
+        reply.research = newSession({ mode: work, model, effort, limits: limitsFrom(settings), leanReady });
+      }
       const context = [...thread.messages].reverse().find((m) => m.role === "user")?.context;
       const requestId = newId();
       busy.current = true;
@@ -356,11 +315,12 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
         // A version to go back to, whatever the reply does. The first reply on a new document has none.
         try {
           await flushWorkspace();
-          await api.snapshotDocument(doc.id, work === "seminar" ? "Before a seminar" : "Before an Auto reply");
+          await api.snapshotDocument(doc.id, reply.research ? (work === "council" ? "Before a Council session" : "Before a seminar") : "Before an Auto reply");
         } catch {
           // Undo still takes back what the reply changes.
         }
-        await (work === "seminar" ? runSeminar : runAgent)(doc, thread, model, effort, reply.id, images);
+        if (reply.research) await runSession(doc, thread, reply.id, reply.research, images);
+        else await runAgent(doc, thread, model, effort, reply.id, images);
         busy.current = false;
         setStreaming(null);
         return;
@@ -375,22 +335,18 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
         show();
         try {
           let said = "";
-          const ask = newId();
-          track(reply.id, ask, true);
-          try {
-            await api.streamChat({
-              requestId: ask,
-              provider: model.provider,
-              model: model.model,
-              messages: buildQueryMessages(doc, thread),
-              effort,
-              onEvent: (event) => {
-                if (event.type === "delta") said += event.text;
-              },
-            });
-          } finally {
-            track(reply.id, ask, false);
-          }
+          await inference.infer({
+            model,
+            effort,
+            messages: buildQueryMessages(doc, thread),
+            attribution: { role: "literature-researcher", mode: "manual", project: doc.projectId, document: doc.id, session: reply.id },
+            onRequest: (id, active) => track(reply.id, id, active),
+            stopped: () => stopping.current === reply.id,
+            onRetry: () => (said = ""),
+            onEvent: (event) => {
+              if (event.type === "delta") said += event.text;
+            },
+          });
           found.queries = readQueries(said);
           if (!found.queries.length) found.queries = [plainQuery(thread)];
           show();
@@ -435,12 +391,17 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
       };
       let error: string | undefined;
       try {
-        await api.streamChat({
-          requestId,
-          provider: model.provider,
-          model: model.model,
-          messages,
+        await inference.infer({
+          model,
           effort,
+          messages,
+          attribution: { role: "generalist", mode: "manual", project: doc.projectId, document: doc.id, session: reply.id },
+          onRequest: (id, active) => track(reply.id, id, active),
+          stopped: () => stopping.current === reply.id,
+          onRetry: () => {
+            content = "";
+            reasoning = "";
+          },
           onEvent: (event) => {
             if (event.type === "delta") content += event.text;
             else if (event.type === "reasoning") {
@@ -472,7 +433,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
       busy.current = false;
       setStreaming(null);
     },
-    [mutateDocument, currentDocId, systemPrompt, runAgent, runSeminar, flushWorkspace, track],
+    [mutateDocument, currentDocId, systemPrompt, runAgent, runSession, flushWorkspace, track],
   );
 
   /** Asks in `mode` about `context`, in the document's active thread (or a new one). */
@@ -566,9 +527,53 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
         if (seminar && settled && !seminar.undone && seminar.changes.length) {
           return patchMessage(undoRun(d, seminar), threadId, messageId, { seminar: { ...seminar, undone: true } });
         }
+        const session = message?.research;
+        const running = streaming?.messageId === messageId;
+        if (session && !running && !session.undone && session.changes.length) {
+          return patchMessage(undoRun(d, session), threadId, messageId, { research: { ...session, undone: true } });
+        }
         return d;
       }),
-    [updateDoc],
+    [updateDoc, streaming],
+  );
+
+  /**
+   * Continues a research session that stopped (by the person, a budget, the provider or a
+   * restart) in place: what was interrupted is queued again, with a fresh run budget, and the
+   * reply is rewritten when it ends.
+   */
+  const continueResearch = useCallback(
+    async (docId: string, threadId: string, messageId: string) => {
+      if (busy.current) return;
+      const doc = await transactDocument(docId, (d) => ({ doc: d, result: d }), "meta");
+      const thread = doc.threads.find((t) => t.id === threadId);
+      const message = findMessage(doc, threadId, messageId);
+      if (!thread || !message?.research || message.research.undone) return;
+      const session = revive(message.research);
+      const { settings } = researching.current();
+      session.runs += 1;
+      session.limits = limitsFrom(settings);
+      session.stage = "investigating";
+      session.finishedAt = undefined;
+      busy.current = true;
+      stopping.current = null;
+      setStreaming({ requestId: newId(), docId, threadId, messageId });
+      try {
+        await flushWorkspace();
+        await api.snapshotDocument(docId, "Before continuing a session");
+      } catch {
+        // Undo still takes back what the session changes.
+      }
+      const upTo = thread.messages.findIndex((m) => m.id === messageId);
+      const earlier = { ...thread, messages: thread.messages.slice(0, upTo) };
+      const model = message.model && researching.current().models.some((m) => m.provider === message.model!.provider && m.id === message.model!.model) ? message.model : session.model;
+      const names = sees.current(model) ? threadImages(earlier) : [];
+      const images = names.length ? await loadAttachmentImages(docId, names) : new Map<string, string>();
+      await runSession(doc, earlier, messageId, session, images);
+      busy.current = false;
+      setStreaming(null);
+    },
+    [transactDocument, flushWorkspace, runSession],
   );
 
   const acceptRevision = useCallback(
@@ -659,6 +664,7 @@ export function useCollaborator(workspace: WorkspaceApi, systemPrompt: string, c
     retry,
     stop,
     undoAgent,
+    continueResearch,
     acceptRevision,
     rejectRevision,
     undoRevision,

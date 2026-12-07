@@ -1,5 +1,8 @@
 // Settings, model and storage types mirror the serde types in src-tauri/src. Keep them in sync.
 
+import type { ResearchSettings } from "./research/budget";
+import type { ResearchSession } from "./research/types";
+
 export type Provider = "ollama" | "chatgpt";
 export type Role = "system" | "user" | "assistant" | "tool";
 
@@ -51,8 +54,12 @@ export interface Settings {
   autoMode: boolean;
   /** With Auto on, it convenes a seminar of members instead of working alone. */
   seminar: boolean;
+  /** With Auto on, a Research Council deliberates over the seminar (wins over `seminar`). */
+  council: boolean;
   /** The effort chosen for each model, keyed by `effortKey`. */
   efforts: Record<string, string>;
+  /** What a research session may spend, and how it may route work. */
+  research: ResearchSettings;
 }
 
 export interface SettingsUpdate {
@@ -63,7 +70,9 @@ export interface SettingsUpdate {
   onboarded?: boolean;
   autoMode?: boolean;
   seminar?: boolean;
+  council?: boolean;
   efforts?: Record<string, string>;
+  research?: ResearchSettings;
 }
 
 export interface ToolCall {
@@ -94,11 +103,23 @@ export interface ChatMessage {
   images?: string[];
 }
 
+/** One of a plan's usage windows, as the provider reported it (`LimitWindow` in providers/mod.rs). */
+export interface LimitWindow {
+  name: string;
+  usedPercent: number;
+  windowMinutes: number | null;
+  resetsInSeconds: number | null;
+}
+
 export type StreamEvent =
   | { type: "delta"; text: string }
   | { type: "reasoning"; text: string }
   | { type: "toolCall"; id: string; name: string; arguments: string }
-  | { type: "opaque"; item: unknown };
+  | { type: "opaque"; item: unknown }
+  /** What the request used, by the provider's count; a count it didn't give is absent. */
+  | { type: "usage"; inputTokens?: number; outputTokens?: number; reasoningTokens?: number; cachedTokens?: number }
+  /** The plan's usage windows, as reported with the reply. */
+  | { type: "limits"; windows: LimitWindow[] };
 
 /** Whether a model reads images: ChatGPT models unless they say not, Ollama models that say so. */
 export function readsImages(info: ModelInfo | null | undefined): boolean {
@@ -153,8 +174,11 @@ export interface Block {
   byAgent?: { threadId: string; messageId: string };
 }
 
-/** How the collaborator works: proposes (Manual), acts (Auto), or convenes a seminar that acts. */
-export type Work = "manual" | "auto" | "seminar";
+/**
+ * How the collaborator works: proposes (Manual), acts (Auto), has the Chair recruit a team that
+ * acts (Seminar), or adds a Research Council's deliberation to that team (Council).
+ */
+export type Work = "manual" | "auto" | "seminar" | "council";
 
 export type Mode = "ask" | "explore" | "gaps" | "challenge" | "formalize" | "literature";
 
@@ -218,8 +242,10 @@ export interface ThreadMessage {
   attachments?: Attachment[];
   /** What the collaborator did on its own, for a reply in Auto mode. */
   agent?: AgentRun;
-  /** Who the seminar convened and what each did, for a reply in Seminar mode. */
+  /** Who the seminar convened and what each did, for a Seminar reply from before research sessions. */
   seminar?: SeminarRun;
+  /** The research session behind a Seminar or Council reply: its team, findings, usage and budget. */
+  research?: ResearchSession;
   /** The search behind an "Is it known?" reply. */
   literature?: Literature;
   createdAt: number;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Handles, runTool, undoRun, type AgentEnv } from "./agent";
-import { buildAgentMessages, buildMemberMessages, buildSummaryMessages } from "./prompts";
-import { MAX_MEMBERS, describeSeminar, pool, readConvene, type Member } from "./seminar";
+import { buildAgentMessages } from "./prompts";
+import { describeSeminar } from "./seminar";
 import type { AgentChange, Block, Doc, SeminarRun, Thread } from "./types";
 
 const block = (id: string, source: string, extra: Partial<Block> = {}): Block => ({ id, source, ...extra });
@@ -43,73 +43,7 @@ function seminar(doc: Doc) {
   return { member, changes, doc: () => current };
 }
 
-describe("Seminar mode: convening", () => {
-  const handles = new Handles(start().blocks);
-
-  it("reads the members the chair convened", () => {
-    const members = readConvene(
-      JSON.stringify({
-        members: [
-          { role: "Prover", objective: "I'll write the induction in full.", blocks: ["B2", "B9"] },
-          { role: " Skeptic ", objective: "I'll  test small n\nfor a gap.", blocks: ["B1", "B1"] },
-          { role: "Prover", objective: "I'll try a bijective proof instead." },
-        ],
-      }),
-      handles,
-    );
-    expect(members).toEqual([
-      { role: "Prover", objective: "I'll write the induction in full.", blocks: ["b"] },
-      { role: "Skeptic", objective: "I'll test small n for a gap.", blocks: ["a"] },
-      { role: "Prover 2", objective: "I'll try a bijective proof instead.", blocks: [] },
-    ]);
-  });
-
-  it("keeps at most four members, each with a role and an objective, and clips long ones", () => {
-    const listed = [
-      { role: "", objective: "Nobody." },
-      { role: "Editor" },
-      ...Array.from({ length: 6 }, (_, i) => ({ role: `Member ${i}`, objective: "x".repeat(400) })),
-    ];
-    const members = readConvene(JSON.stringify({ members: listed }), handles)!;
-    expect(members.length).toBeLessThanOrEqual(MAX_MEMBERS);
-    expect(members.map((m) => m.role)).toEqual(["Member 0", "Member 1"]);
-    expect(members[0].objective).toHaveLength(320);
-  });
-
-  it("finds nobody in a call it can't read", () => {
-    expect(readConvene("not json", handles)).toBeNull();
-    expect(readConvene("{}", handles)).toBeNull();
-    expect(readConvene(JSON.stringify({ members: [] }), handles)).toBeNull();
-    expect(readConvene(JSON.stringify({ members: "Prover" }), handles)).toBeNull();
-  });
-});
-
-describe("Seminar mode: working at once", () => {
-  it("runs every member, no more than the limit at a time, in order of starting", async () => {
-    let running = 0;
-    let most = 0;
-    const started: number[] = [];
-    await pool([0, 1, 2, 3, 4], 3, async (n) => {
-      started.push(n);
-      most = Math.max(most, ++running);
-      await new Promise((r) => setTimeout(r, 5 + (n % 2) * 10));
-      running--;
-    });
-    expect(started).toEqual([0, 1, 2, 3, 4]);
-    expect(most).toBe(3);
-    // One at a time, as on Ollama.
-    const order: string[] = [];
-    await pool(["a", "b"], 1, async (x) => {
-      order.push(`${x}+`);
-      await new Promise((r) => setTimeout(r, 1));
-      order.push(`${x}-`);
-    });
-    expect(order).toEqual(["a+", "a-", "b+", "b-"]);
-    await pool([], 3, async () => {
-      throw new Error("never");
-    });
-  });
-
+describe("Agents working on one document at once", () => {
   it("holds back a change to a block another member changed since this one read it", async () => {
     const s = seminar(start());
     const prover = s.member();
@@ -149,7 +83,7 @@ describe("Seminar mode: working at once", () => {
   });
 });
 
-describe("Seminar mode: requests", () => {
+describe("Seminar replies from before research sessions", () => {
   const doc = start();
   const handles = new Handles(doc.blocks);
   const thread: Thread = {
@@ -159,31 +93,8 @@ describe("Seminar mode: requests", () => {
     updatedAt: 0,
     messages: [{ id: "u1", role: "user", content: "Prove it and check it in Lean.", mode: "ask", createdAt: 0 }],
   };
-  const members: Member[] = [
-    { role: "Prover", objective: "I'll write the induction.", blocks: ["b"] },
-    { role: "Formalizer", objective: "I'll check it in Lean.", blocks: ["a"] },
-  ];
 
-  it("gives each member its objective, its blocks and the others'", () => {
-    const [system] = buildMemberMessages(doc, thread, "", handles, new Map(), members[0], members);
-    expect(system.content).toContain("You are in Auto mode");
-    expect(system.content).toContain("You are the Prover in a seminar of 2");
-    expect(system.content).toContain("Your objective: I'll write the induction.");
-    expect(system.content).toContain("- Formalizer: I'll check it in Lean.");
-    expect(system.content).toContain("Your blocks: B2.");
-    expect(system.content).toContain("[B1] Theorem 1");
-  });
-
-  it("sums up from the reports, and tells later turns who did what", () => {
-    const messages = buildSummaryMessages(doc, thread, "", handles, [
-      { role: "Prover", objective: "I'll write the induction.", report: "Rewrote the proof." },
-      { role: "Formalizer", objective: "I'll check it in Lean.", report: "" },
-    ]);
-    expect(messages[0].content).toContain("You chaired a seminar");
-    expect(messages[messages.length - 1].content).toBe(
-      "[The members' reports]\n\nProver (I'll write the induction.):\nRewrote the proof.\n\nFormalizer (I'll check it in Lean.):\n(no report)",
-    );
-
+  it("still tell later turns who did what", () => {
     const run: SeminarRun = {
       status: "done",
       changes: [],

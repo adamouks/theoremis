@@ -24,11 +24,13 @@ import {
 } from "../lib/types";
 import { splitProposals, type NumberedBlock } from "../lib/doc";
 import { numberEquations } from "../lib/text";
-import { AgentAvatar, COLLABORATOR_AGENT } from "./ai/AgentAvatar";
+import { AgentAvatar } from "./ai/AgentAvatar";
+import type { RoleId } from "../lib/research/roles";
 import { AgentTimeline } from "./ai/AgentTimeline";
 import { AttachmentTile, SentAttachments } from "./ai/Attachments";
 import { EffortMenu } from "./ai/EffortMenu";
 import { Reasoning } from "./ai/Reasoning";
+import { ResearchView } from "./ai/ResearchView";
 import { SeminarView } from "./ai/SeminarView";
 import { Sources } from "./ai/Sources";
 import { Working } from "./ai/Working";
@@ -71,13 +73,15 @@ const SUGGESTIONS = {
   manual: ["Where is this argument weakest?", "What should I prove next?", "Explain the key idea plainly", "Suggest a cleaner proof"],
   auto: ["Prove the open statements and check them in Lean", "Find the gaps in this proof and fix them", "Formalize the main theorem in Lean", "Graph the functions in this document"],
   seminar: ["Prove the main theorem, look for gaps and check it in Lean", "Review this proof from every angle", "Formalize the main result and graph it", "Fill the gaps, then tighten the exposition"],
+  council: ["Is the main theorem true as stated?", "Find the strongest route to a proof", "Decide whether this argument can be repaired", "Test this conjecture and settle what you can"],
 };
 
-/** The three ways the collaborator works, as the composer offers them. */
+/** The ways the collaborator works, as the composer offers them. */
 const WORKS: { work: Work; label: string; note: string }[] = [
   { work: "manual", label: "Manual", note: "Proposes changes. Nothing changes until you accept them." },
   { work: "auto", label: "Auto", note: "Edits the document, checks proofs in Lean and draws graphs. You can undo all of it." },
-  { work: "seminar", label: "Seminar", note: "Convenes up to four members who work on the document at once. You can undo all of it." },
+  { work: "seminar", label: "Seminar", note: "A Chair recruits the team the problem needs and adjusts it as findings come in. You can undo all of it." },
+  { work: "council", label: "Council", note: "As Seminar, with senior advisers who weigh the strategy independently and step in on conflicts. Costs more." },
 ];
 
 export interface CollaboratorActions {
@@ -93,8 +97,10 @@ export interface CollaboratorActions {
   onEditRevision: (threadId: string, messageId: string) => void;
   onRejectRevision: (threadId: string, messageId: string) => void;
   onUndoRevision: (threadId: string, messageId: string) => void;
-  /** Takes back everything an Auto or Seminar reply changed. */
+  /** Takes back everything an Auto, Seminar or Council reply changed. */
   onUndoAgent: (threadId: string, messageId: string) => void;
+  /** Picks up a Seminar or Council session that stopped, from its checkpoint. */
+  onContinueResearch: (threadId: string, messageId: string) => void;
   onSetWork: (work: Work) => void;
   onInsertSuggestion: (threadId: string, messageId: string) => void;
   /** Adds a paper a search found to the document's references; resolves to its key. */
@@ -291,8 +297,18 @@ export function Collaborator(props: Props) {
   );
 }
 
-/** Members a seminar often convenes, to show one before it starts: a square, a triangle, a hexagon. */
-const SEMINAR_FACES = ["Prover", "Skeptic", "Formalizer"];
+/** Who a team might hold, to show before it starts: what a Seminar often recruits, and the Council. */
+const TEAM_FACES: Partial<Record<Work, RoleId[]>> = {
+  seminar: ["prover", "skeptic", "formalizer"],
+  council: ["research-director", "chief-skeptic", "chief-verifier"],
+};
+
+const EMPTY_TITLES: Record<Work, string> = {
+  manual: "Ask about this document",
+  auto: "Give the collaborator a task",
+  seminar: "Put a question to a seminar",
+  council: "Put a question to the Council",
+};
 
 function EmptyThread({
   hasModel,
@@ -314,7 +330,7 @@ function EmptyThread({
     return (
       <div className="thread-empty">
         <div className="thread-empty__agents">
-          <AgentAvatar agent={COLLABORATOR_AGENT} size={56} asleep playful />
+          <AgentAvatar role="generalist" size={56} state="asleep" playful />
         </div>
         <h2 className="thread-empty__title">Connect a model to start</h2>
         <p>Sign in with ChatGPT to use your plan, or run a model on this computer with Ollama.</p>
@@ -335,23 +351,23 @@ function EmptyThread({
   }
   return (
     <div className="thread-empty">
-      {/* Who will answer: the collaborator, or a few of the members a seminar convenes. */}
+      {/* Who will answer: the collaborator, or a few of those a team might hold. */}
       <div className="thread-empty__agents">
-        {work === "seminar" ? (
-          SEMINAR_FACES.map((role, index) => <AgentAvatar key={role} agent={{ kind: "member", role, index }} size={44} playful />)
+        {TEAM_FACES[work] ? (
+          TEAM_FACES[work].map((role) => <AgentAvatar key={role} role={role} size={44} playful />)
         ) : (
-          <AgentAvatar agent={COLLABORATOR_AGENT} size={56} playful />
+          <AgentAvatar role="generalist" size={56} playful />
         )}
       </div>
-      <h2 className="thread-empty__title">
-        {work === "seminar" ? "Put a question to a seminar" : work === "auto" ? "Give the collaborator a task" : "Ask about this document"}
-      </h2>
+      <h2 className="thread-empty__title">{EMPTY_TITLES[work]}</h2>
       <p>
-        {work === "seminar"
-          ? "The collaborator convenes a few members, each with its own objective, who work on the document at once. You can undo all of it."
-          : work === "auto"
-            ? "It edits the document, checks proofs in Lean and draws graphs. You can undo all of it."
-            : `Select a step in your proof and press ${shortcut("L")} to ask about it, find gaps or challenge it. Nothing changes until you accept it.`}
+        {work === "council"
+          ? "A Chair recruits a team, and the Research Council weighs the strategy independently before it starts and whenever findings conflict. Claims are settled by evidence, not by vote."
+          : work === "seminar"
+            ? "A Chair recruits the specialists the problem needs, as few as will do, and changes the team as findings come in. You can undo all of it."
+            : work === "auto"
+              ? "It edits the document, checks proofs in Lean and draws graphs. You can undo all of it."
+              : `Select a step in your proof and press ${shortcut("L")} to ask about it, find gaps or challenge it. Nothing changes until you accept it.`}
       </p>
       {hasModel && (
         <div className="suggestions" aria-label="Suggestions">
@@ -427,11 +443,12 @@ function AssistantMessage({
   const [copied, setCopied] = useState(false);
   const agent = message.agent;
   const seminar = message.seminar;
-  // Once complete, proposals move out of the prose into their own cards. Auto and Seminar
-  // replies make their changes instead of proposing them.
-  const acted = !!agent || !!seminar;
+  const research = message.research;
+  // Once complete, proposals move out of the prose into their own cards. Auto, Seminar and
+  // Council replies make their changes instead of proposing them.
+  const acted = !!agent || !!seminar || !!research;
   const parts = streaming || acted ? null : splitProposals(message.content);
-  const run = agent ?? seminar;
+  const run = agent ?? seminar ?? research;
   const liveChanges = !!run && run.changes.length > 0 && !run.undone;
   const prose = parts && (parts.revision || parts.addition) ? parts.body : message.content;
   const inserted = message.insertedBlockId ? doc.blocks.find((b) => b.id === message.insertedBlockId) : undefined;
@@ -464,7 +481,7 @@ function AssistantMessage({
     <section className={`msg msg--ai${streaming ? " is-streaming" : ""}${isLast ? " is-last" : ""}`}>
       <div className="msg__head">
         {/* The collaborator moves only while it works on this reply. */}
-        <AgentAvatar agent={COLLABORATOR_AGENT} size={24} working={streaming} still={!streaming} />
+        <AgentAvatar role="generalist" size={24} state={streaming ? "working" : "idle"} still={!streaming} />
         <span className="msg__author">Collaborator</span>
         {/* A plain question goes without saying; an Auto or Seminar reply's effort is in its summary. */}
         {message.mode !== "ask" && <span className="msg__mode">{MODE_LABELS[message.mode]}</span>}
@@ -476,6 +493,18 @@ function AssistantMessage({
         {seminar && (
           <Badge variant="secondary" title="Seminar: members the collaborator convened worked on the document at the same time.">
             Seminar
+          </Badge>
+        )}
+        {research && (
+          <Badge
+            variant="secondary"
+            title={
+              research.mode === "council"
+                ? "Council: a team the Chair recruited worked on the document, and the Research Council deliberated over its strategy."
+                : "Seminar: a team the Chair recruited worked on the document."
+            }
+          >
+            {research.mode === "council" ? "Council" : "Seminar"}
           </Badge>
         )}
         <span className="msg__time" title={message.effort && !acted ? `${effortLabel(message.effort)} effort` : undefined}>
@@ -506,7 +535,19 @@ function AssistantMessage({
 
       {/* A drawing still arriving shows as one being drawn, not as a broken one. */}
       <LiveContext.Provider value={streaming}>
-        {seminar ? (
+        {research ? (
+          <ResearchView
+            session={research}
+            summary={message.content}
+            doc={doc}
+            streaming={streaming}
+            leanFooter={streaming ? undefined : leanFooter}
+            onShowBlock={actions.onShowBlock}
+            onUndo={() => actions.onUndoAgent(thread.id, message.id)}
+            onContinue={isLast && canRetry ? () => actions.onContinueResearch(thread.id, message.id) : undefined}
+            onAddReference={actions.onAddReference}
+          />
+        ) : seminar ? (
           <SeminarView
             run={seminar}
             summary={message.content}
@@ -865,7 +906,7 @@ function Composer({
   const unseen = !vision && ready.some((a) => a.images.length > 0);
 
   const choices = numbered.filter((n) => !n.block.suggestion && n.block.source.trim());
-  /** Works on the document on its own, in Auto or Seminar, and the model can. */
+  /** Works on the document on its own, in Auto, Seminar or Council, and the model can. */
   const acts = work !== "manual" && canAct;
 
   return (
@@ -906,7 +947,7 @@ function Composer({
         )}
         {work !== "manual" && hasModel && !canAct && (
           <p className="composer__warning">
-            This model can’t use tools, so {work === "seminar" ? "Seminar" : "Auto"} works like Manual with it. Choose a ChatGPT model, or an Ollama model that supports tools, such as qwen3.
+            This model can’t use tools, so {WORKS.find((w) => w.work === work)?.label ?? "Auto"} works like Manual with it. Choose a ChatGPT model, or an Ollama model that supports tools, such as qwen3.
           </p>
         )}
         {unseen && <p className="composer__warning">This model can’t see images, so only the text Theoremis reads from these files is sent. Choose a vision model to show it the pictures.</p>}
@@ -921,9 +962,11 @@ function Composer({
               ? "Connect a model in Settings to start"
               : busyElsewhere
                 ? "Waiting for another reply to finish…"
-                : acts && work === "seminar"
-                  ? "Ask the seminar to prove, review or formalize…"
-                  : acts
+                : acts && work === "council"
+                  ? "Put a question or a conjecture to the Council…"
+                  : acts && work === "seminar"
+                    ? "Ask the seminar to prove, review or formalize…"
+                    : acts
                     ? "Ask it to prove, fix, formalize or graph…"
                     : context
                       ? `Ask about ${context.label}…`
@@ -1040,7 +1083,7 @@ function Composer({
   );
 }
 
-/** Manual, Auto or Seminar, chosen in the composer. */
+/** Manual, Auto, Seminar or Council, chosen in the composer. */
 function WorkMenu({ work, onChange }: { work: Work; onChange: (work: Work) => void }) {
   const current = WORKS.find((w) => w.work === work) ?? WORKS[0];
   return (
@@ -1085,7 +1128,7 @@ export function CollaboratorRail({
         </Tip>
       </div>
       <div className="panel-rail__pins">
-        <AgentAvatar agent={COLLABORATOR_AGENT} size={22} still />
+        <AgentAvatar role="generalist" size={22} still />
         {pins.map((pin) => (
           <button key={`${pin.kind}-${pin.n}`} type="button" className={`pin pin--${pin.kind} pin--inline`} onClick={onExpand}>
             {pin.n}

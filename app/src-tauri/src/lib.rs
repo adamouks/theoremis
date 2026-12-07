@@ -5,6 +5,7 @@ mod providers;
 mod references;
 mod settings;
 mod storage;
+mod usage;
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -22,6 +23,7 @@ use lean::{Lean, LeanStatus, SetupEvent};
 use providers::{ChatMessage, Provider, ProviderStatus, StreamEvent, ToolSpec, ollama};
 use settings::{SettingsStore, SettingsUpdate, SettingsView};
 use storage::{DocumentSummary, Project, Version, Workspace, WorkspaceStore};
+use usage::{Allowance, UsageLedger, UsageRow, UsageStore};
 
 struct AppState {
     settings: SettingsStore,
@@ -33,6 +35,7 @@ struct AppState {
     default_workspace: std::path::PathBuf,
     chatgpt: ChatGpt,
     lean: Lean,
+    usage: UsageStore,
     http: reqwest::Client,
     /// Cancellation handles for replies that are still streaming, keyed by request id.
     streams: Mutex<HashMap<String, CancellationToken>>,
@@ -111,6 +114,7 @@ async fn chat_stream(
     messages: Vec<ChatMessage>,
     tools: Option<Vec<ToolSpec>>,
     effort: Option<String>,
+    cache_key: Option<String>,
     on_event: Channel<StreamEvent>,
 ) -> AppResult<ChatOutcome> {
     let tools = tools.unwrap_or_default();
@@ -118,17 +122,20 @@ async fn chat_stream(
         provider,
         model,
         effort,
+        cache_key,
     };
     let result = run_chat(&state, request_id, target, messages, &tools, &on_event).await;
     let _ = on_event.send(StreamEvent::Done);
     result
 }
 
-/// The model a reply comes from, and how hard it is asked to think.
+/// The model a reply comes from, how hard it is asked to think, and the prompt cache it shares.
 struct Target {
     provider: Provider,
     model: String,
     effort: Option<String>,
+    /// Requests sharing a prefix pass the same key, where the provider supports one (ChatGPT).
+    cache_key: Option<String>,
 }
 
 async fn run_chat(
@@ -157,8 +164,10 @@ async fn run_chat(
         provider,
         model,
         effort,
+        cache_key,
     } = target;
     let effort = effort.as_deref();
+    let cache_key = cache_key.as_deref();
     let run = async {
         match provider {
             Provider::Ollama => {
@@ -168,7 +177,7 @@ async fn run_chat(
             Provider::Chatgpt => {
                 state
                     .chatgpt
-                    .stream_chat(&model, effort, &messages, tools, emit)
+                    .stream_chat(&model, effort, cache_key, &messages, tools, emit)
                     .await
             }
         }
@@ -185,6 +194,26 @@ async fn run_chat(
         .expect("streams lock poisoned")
         .remove(&request_id);
     result
+}
+
+/// Adds a batch of measured requests to the usage record, with the plan windows last reported.
+#[tauri::command]
+fn record_usage(
+    state: tauri::State<'_, AppState>,
+    rows: Vec<UsageRow>,
+    allowance: Option<Allowance>,
+) -> AppResult<()> {
+    state.usage.record(rows, allowance)
+}
+
+#[tauri::command]
+fn load_usage(state: tauri::State<'_, AppState>) -> UsageLedger {
+    state.usage.ledger()
+}
+
+#[tauri::command]
+fn clear_usage(state: tauri::State<'_, AppState>) -> AppResult<UsageLedger> {
+    state.usage.clear()
 }
 
 #[tauri::command]
@@ -567,6 +596,7 @@ pub fn run() {
                 default_workspace,
                 chatgpt: ChatGpt::new(vault)?,
                 lean: Lean::new(data_dir.join("lean"), app.path().home_dir()?, http.clone()),
+                usage: UsageStore::load(data_dir.join("usage.json")),
                 http,
                 streams: Mutex::new(HashMap::new()),
             });
@@ -586,6 +616,9 @@ pub fn run() {
             lean_check,
             chat_stream,
             chat_cancel,
+            record_usage,
+            load_usage,
+            clear_usage,
             load_workspace,
             save_projects,
             load_document,
